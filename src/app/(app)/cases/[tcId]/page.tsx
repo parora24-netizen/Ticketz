@@ -208,8 +208,8 @@ export default async function CasePage({
               <form action={raiseTicket} className="mt-2 space-y-2">
                 <input type="hidden" name="case_id" value={c.id} />
                 <input type="hidden" name="back" value={back} />
-                <input name="title" defaultValue={c.title} required className="input w-full" />
-                <textarea name="description" rows={3} placeholder="What failed, on which build" className="input w-full" />
+                <input name="title" defaultValue={c.title} required minLength={3} maxLength={300} className="input w-full" />
+                <textarea name="description" rows={3} maxLength={20000} placeholder="What failed, on which build" className="input w-full" />
                 <div className="flex gap-2">
                   <select name="severity" defaultValue={c.priority} className="select flex-1">
                     {['Critical', 'High', 'Medium', 'Low'].map((p) => <option key={p}>{p}</option>)}

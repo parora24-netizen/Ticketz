@@ -125,9 +125,9 @@ export async function setAutomation(formData: FormData) {
 
 const NewTicket = z.object({
   case_id: z.uuid().optional().or(z.literal('')),
-  title: z.string().trim().min(3).max(300),
-  description: z.string().trim().max(5000).optional(),
-  severity: z.enum(['Critical', 'High', 'Medium', 'Low']),
+  title: z.string().trim().min(3, 'The title needs at least 3 characters').max(300, 'Keep the title under 300 characters; put the rest in the description'),
+  description: z.string().trim().max(20000, 'The description is over 20,000 characters; attach the rest as a file').optional(),
+  severity: z.enum(['Critical', 'High', 'Medium', 'Low'], 'Pick a severity'),
   kind: z.enum(['defect', 'test_mismatch']).default('defect'),
   area_id: z.uuid().optional().or(z.literal('')),
 })
@@ -138,7 +138,8 @@ export async function raiseTicket(formData: FormData) {
   const path = back(formData, '/tickets')
   const me = await getMe()
   const parsed = NewTicket.safeParse(Object.fromEntries(formData))
-  if (!parsed.success) fail(path, 'A ticket needs a title and a severity')
+  // Say what is actually wrong, not a guess.
+  if (!parsed.success) fail(path, parsed.error.issues[0]?.message.startsWith('Invalid') ? `Check the ${String(parsed.error.issues[0]?.path[0] ?? 'form').replace('_id', '')}` : parsed.error.issues[0]?.message ?? 'Check the form')
   const files = TicketFiles.safeParse(formData.getAll('attachments'))
   if (!files.success) fail(path, 'Those screenshots could not be attached')
   const v = parsed.data

@@ -23,7 +23,7 @@ export function NewTicketForm({ areas }: { areas: { id: string; zone: string; pa
       {ev.paths.map((p) => <input key={p} type="hidden" name="attachments" value={p} />)}
       <label className="sm:col-span-4">
         <span className="label">Title</span>
-        <input name="title" required minLength={3} placeholder="What is wrong" className="input mt-1 w-full" />
+        <input name="title" required minLength={3} maxLength={300} placeholder="What is wrong" className="input mt-1 w-full" />
       </label>
       <label className="sm:col-span-2">
         <span className="label">Zone</span>
@@ -47,7 +47,7 @@ export function NewTicketForm({ areas }: { areas: { id: string; zone: string; pa
       </label>
       <label className="sm:col-span-4">
         <span className="label">Description</span>
-        <textarea name="description" rows={6} placeholder={'Which build, steps to reproduce, what you expected and what happened'} className="input mt-1 w-full" />
+        <textarea name="description" rows={6} maxLength={20000} placeholder={'Which build, steps to reproduce, what you expected and what happened'} className="input mt-1 w-full" />
       </label>
       <div className="sm:col-span-4">
         <EvidenceField ev={ev} />

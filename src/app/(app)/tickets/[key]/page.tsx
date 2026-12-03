@@ -157,7 +157,7 @@ export default async function TicketPage({
               {!canEdit && <p className="mt-1 text-[11.5px] text-[var(--faint)]">Hand it to whoever acts next, e.g. back to QA for a retest.</p>}
             </dd></div>
             <div className="px-4 py-2.5"><dt className="label mb-1">Tester</dt><dd>
-              <TicketTesterField ticketId={t.id} value={t.tester_id ?? ''} options={[{ value: '', label: 'No tester' }, ...ownerOptions.slice(1)]} disabled={!canEdit} />
+              <TicketTesterField ticketId={t.id} value={t.tester_id ?? ''} options={[{ value: '', label: 'No tester' }, ...ownerOptions.slice(1)]} disabled={!canEdit && !!t.case_id} />
               <p className="mt-1 text-[11.5px] text-[var(--faint)]">{t.case_id ? CASE_TESTER_NOTE : 'Retests it. With no test case, the ticket has its own tester: whoever raised it, until changed.'}</p>
             </dd></div>
             <div className="px-4 py-2.5"><dt className="label mb-1">Severity</dt><dd>

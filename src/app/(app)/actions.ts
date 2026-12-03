@@ -149,6 +149,21 @@ export async function raiseTicket(formData: FormData) {
     const { data } = await supabase.from('test_cases').select('area_id').eq('id', v.case_id).single()
     caseArea = data?.area_id ?? null
   }
+  // With no test case to name a tester: whoever raised it retests it, unless that is a developer,
+  // who cannot close a ticket. Then the page's usual tester (who tests most of its cases).
+  let ownTester: string | null = null
+  if (!v.case_id) {
+    ownTester = me.id
+    if (me.role === 'dev') {
+      ownTester = null
+      if (v.area_id) {
+        const { data: cs } = await supabase.from('test_cases').select('tester_id').eq('area_id', v.area_id).not('tester_id', 'is', null).is('retired_at', null)
+        const n = new Map<string, number>()
+        for (const c of cs ?? []) n.set(c.tester_id as string, (n.get(c.tester_id as string) ?? 0) + 1)
+        ownTester = [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
+      }
+    }
+  }
   const sprintId = await activeSprintId()
   const key = await nextTicketKey(supabase, v.kind)
   const { error } = await supabase.from('tickets').insert({
@@ -161,8 +176,7 @@ export async function raiseTicket(formData: FormData) {
     found_in_sprint_id: sprintId,
     current_sprint_id: await fixSprintId(caseArea ?? (v.area_id || null)),
     created_by: me.id,
-    // With no test case to name a tester, whoever raised it retests it until someone changes that.
-    ...(v.case_id ? {} : { tester_id: me.id }),
+    ...(v.case_id ? {} : { tester_id: ownTester }),
     ...(v.area_id ? { area_id: v.area_id } : {}),
     ...(files.data.length ? { attachments: files.data } : {}),
   })
@@ -518,7 +532,6 @@ const CasePatch = z.object({
  */
 export async function setTicketTesters(ticketIds: string[], testerId: string | null): Promise<{ error?: string }> {
   const me = await getMe()
-  if (me.role === 'dev') return { error: 'Only QA or the lead assign testers' }
   const ids = z.array(z.uuid()).min(1).max(2000).safeParse(ticketIds)
   const tester = z.uuid().nullable().safeParse(testerId)
   if (!ids.success || !tester.success) return { error: 'Nothing valid to save' }
@@ -528,6 +541,8 @@ export async function setTicketTesters(ticketIds: string[], testerId: string | n
   // A ticket with a test case is tested by the case's tester; one without keeps its own.
   const caseIds = [...new Set((rows ?? []).map((r) => r.case_id as string | null).filter((c): c is string => !!c))]
   const caseless = (rows ?? []).filter((r) => !r.case_id).map((r) => r.id as string)
+  // A developer may hand a ticket with no test case to a tester; a case's tester is QA's to set.
+  if (me.role === 'dev' && caseIds.length) return { error: "Only QA or the lead change a test case's tester" }
   if (caseIds.length) {
     const { error } = await supabase.from('test_cases').update({ tester_id: tester.data, updated_at: new Date().toISOString() }).in('id', caseIds)
     if (error) return { error: error.message }

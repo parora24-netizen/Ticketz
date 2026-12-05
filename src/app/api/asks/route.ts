@@ -8,7 +8,9 @@ import { casesByAnyId } from '@/lib/ids'
 /**
  * GET /api/asks: what someone has to do for automation to go on: needs (a server, an account, a
  * mailbox), questions and decisions. Filters: kind, state (open, done, declined, or the kind's word:
- * requested, suite, answered, closed, or an outcome: edited, deferred, retired, manual, access, replied, duplicate), owner, need_key, case (a tc_id), limit (max 500).
+ * requested, suite, answered, closed, all, or an outcome: edited, deferred, retired, manual, access, replied, duplicate), owner, need_key, case (a tc_id), limit (max 500).
+ * Without a state it returns the asks still in play, open and answered; closed ones only when asked for
+ * (state=closed, an outcome, done or all), which keeps the everyday call small.
  */
 export async function GET(request: NextRequest) {
   const caller = await authenticate(request)
@@ -25,7 +27,9 @@ export async function GET(request: NextRequest) {
   else if ((OUTCOMES as readonly string[]).includes(state ?? '')) query = query.neq('state', 'open').eq('outcome', state!)
   else if (state === 'answered' || state === 'closed') query = query.eq('state', state)
   else if (state === 'done') query = query.neq('state', 'open')
+  else if (state === 'all') { /* every ask */ }
   else if (state) query = query.eq('state', 'open')
+  else query = query.neq('state', 'closed')
   if (q.get('need_key')) query = query.eq('need_key', q.get('need_key')!)
   if (q.get('owner')) {
     const p = await personByName(caller.db, q.get('owner')!)

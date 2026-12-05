@@ -1,6 +1,7 @@
 import 'server-only'
 import { cache } from 'react'
-import { createClient } from '@/lib/supabase/server'
+import { unstable_cache } from 'next/cache'
+import { createClient, createServiceClient } from '@/lib/supabase/server'
 import type { Automation, CaseForStage, Priority, RunResult } from '@/lib/workflow/case-stage'
 import type { TicketState } from '@/lib/workflow/ticket-machine'
 
@@ -87,6 +88,39 @@ export type Person = { id: string; name: string; email: string | null; role: 'le
 type Page<T> = (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>
 
 /**
+ * The big team-wide lists (every case, every ticket, every ticket move, every manual result) are
+ * the same for everyone, so the server keeps one copy, 1,000 rows to a piece (each well under the
+ * cache's 2 MB per entry), for up to a minute, instead of re-reading 1 to 2 MB from the database on
+ * every page view. A change made in the app clears them at once: every write ends in
+ * revalidatePath('/', 'layout'), which these entries honour. The runner's and agents' changes through
+ * the API show within the minute. Pages that read them check who is signed in first.
+ */
+type SharedList = 'cases' | 'tickets' | 'ticket_events' | 'manual_runs'
+const sharedPage = unstable_cache(async (list: SharedList, page: number): Promise<unknown[]> => {
+  const db = createServiceClient()
+  const from = page * 1000, to = from + 999
+  const q = list === 'cases' ? db.from('case_latest').select('*').order('area_sort').order('tc_id').range(from, to)
+    : list === 'tickets' ? db.from('ticket_list').select(TICKET_LIST_COLUMNS).order('logged_on', { ascending: false }).order('key').range(from, to)
+    : list === 'ticket_events' ? db.from('ticket_events').select('ticket_id, to_state, at').order('at').order('id').range(from, to)
+    : db.from('test_runs').select('case_id, result, recorded_at').eq('kind', 'manual').order('recorded_at').order('id').range(from, to)
+  const { data, error } = await q
+  if (error) throw new Error(error.message)
+  return data ?? []
+}, ['launchpad-shared-list-v1'], { revalidate: 60, tags: ['shared-lists'] })
+
+/** A whole shared list, its pieces read three at a time. */
+async function sharedList<T>(list: SharedList): Promise<T[]> {
+  const out: T[] = []
+  for (let page = 0; ; page += 3) {
+    const pieces = await Promise.all([page, page + 1, page + 2].map((p) => sharedPage(list, p)))
+    for (const rows of pieces) {
+      out.push(...(rows as T[]))
+      if (rows.length < 1000) return out
+    }
+  }
+}
+
+/**
  * Reads every row past PostgREST's 1,000-row page limit, three pages at a time: the pages go out
  * together, so a table of up to 3,000 rows is one wait instead of three.
  */
@@ -156,12 +190,10 @@ export const loadPeople = cache(async function loadPeople(): Promise<Person[]> {
 })
 
 export async function loadCases(areaIds?: string[]): Promise<CaseRow[]> {
-  const supabase = await createClient()
-  const rows = await fetchAll<CaseRow>((from, to) => {
-    let q = supabase.from('case_latest').select('*').order('area_sort').order('tc_id').range(from, to)
-    if (areaIds) q = q.in('area_id', areaIds.length ? areaIds : ['00000000-0000-0000-0000-000000000000'])
-    return q
-  })
+  // The shared copy of every case; a sprint's pages are picked from it here.
+  const all = await sharedList<CaseRow>('cases')
+  const keep = areaIds ? new Set(areaIds) : null
+  const rows = keep ? all.filter((c) => keep.has(c.area_id)) : [...all]
   // TC_9 before TC_10, which the database's text order would not give.
   return rows.sort((a, b) => a.area_sort - b.area_sort || a.tc_id.localeCompare(b.tc_id, undefined, { numeric: true }))
 }
@@ -182,10 +214,7 @@ export async function loadCasesById(ids: string[]): Promise<CaseRow[]> {
 /** Every ticket, for lists and counts: everything but the description, which only a ticket's own page reads. */
 const TICKET_LIST_COLUMNS = 'id, key, legacy_key, kind, case_id, title, severity, state, owner_id, owner_name, found_in_sprint_id, current_sprint_id, fixed_in_build, defer_reason, logged_on, updated_at, tc_id, zone, page, area_id, blocked_reason, blocked_ask, blocked_at, created_by, focus, tester_id, tester_name'
 export const loadTickets = cache(async function loadTickets(): Promise<TicketRow[]> {
-  const supabase = await createClient()
-  return fetchAll<TicketRow>((from, to) =>
-    supabase.from('ticket_list').select(TICKET_LIST_COLUMNS).order('logged_on', { ascending: false }).order('key').range(from, to),
-  )
+  return sharedList<TicketRow>('tickets')
 })
 
 /** Which cases got an automated / manual result during a sprint. */
@@ -293,13 +322,11 @@ export function timeAgo(iso: string, now = new Date()): string {
 }
 
 export const loadTicketEvents = cache(async function loadTicketEvents(): Promise<{ ticket_id: string; to_state: string; at: string }[]> {
-  const supabase = await createClient()
-  return fetchAll((from, to) => supabase.from('ticket_events').select('ticket_id, to_state, at').order('at').range(from, to))
+  return sharedList('ticket_events')
 })
 
 export const loadManualRuns = cache(async function loadManualRuns(): Promise<{ case_id: string; result: string; recorded_at: string }[]> {
-  const supabase = await createClient()
-  return fetchAll((from, to) => supabase.from('test_runs').select('case_id, result, recorded_at').eq('kind', 'manual').order('recorded_at').range(from, to))
+  return sharedList('manual_runs')
 })
 
 /** Every result recorded in a sprint, with its time, for the sprint's daily chart. */

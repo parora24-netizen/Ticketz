@@ -6,6 +6,7 @@ import { casesByAnyId, currentTicketKey } from '@/lib/ids'
 // Asks reach their owners in the 10:00 digest; only a discussion (a tag, a hand-over) emails as it happens.
 import { emailAboutAskComment } from '@/lib/email'
 import { createServiceClient } from '@/lib/supabase/server'
+import { unstable_cache } from 'next/cache'
 
 /**
  * Asks and the rest of the automation loop, shared by the API (server key, the runner) and the app
@@ -282,6 +283,19 @@ export async function askJson(db: Db, rows: AskRow[]) {
     resolved_at: r.resolved_at, created_at: r.created_at, updated_at: r.updated_at,
   }))
 }
+
+/**
+ * The All asks grid's rows: one shared copy for up to a minute (a change in the app clears it at
+ * once), with only what the grid shows, not each ask's text, answer and cases.
+ */
+export const loadAskGridRows = unstable_cache(async () => {
+  const db = createServiceClient()
+  const { data } = await db.from('asks').select('*').order('created_at', { ascending: false }).limit(1000)
+  return (await askJson(db, (data ?? []) as AskRow[])).map((a) => ({
+    key: a.key, kind: a.kind, outcome: a.outcome, suite_need: a.suite_need?.slice(0, 200) ?? null, handed_from: a.handed_from, title: a.title, zone: a.zone, sprint: a.sprint,
+    owner: a.owner, due_on: a.due_on, state: a.state, status: a.status, cases_waiting: a.cases_waiting, created_by: a.created_by, need_key: a.need_key,
+  }))
+}, ['launchpad-ask-grid-v1'], { revalidate: 60, tags: ['shared-lists'] })
 
 const zoneIn = (rel: unknown): string => {
   const a = (Array.isArray(rel) ? rel[0] : rel) as { zone?: string } | null | undefined

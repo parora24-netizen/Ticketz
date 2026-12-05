@@ -140,14 +140,16 @@ export const TOOLS: ToolDef[] = [
       const t = ctx.tickets.find((x) => x.key.toLowerCase() === key.toLowerCase()) ?? ctx.tickets.find((x) => x.legacy_key?.toLowerCase() === key.toLowerCase())
       if (!t) return { error: `No ticket ${key}` }
       const supabase = await createClient()
-      const [{ data: events }, { data: comments }, { data: tc }] = await Promise.all([
+      const [{ data: events }, { data: comments }, { data: tc }, { data: full }] = await Promise.all([
         supabase.from('ticket_events').select('from_state, to_state, note, at, people(name)').eq('ticket_id', t.id).order('at').limit(30),
         supabase.from('ticket_comments').select('body, created_at, people(name)').eq('ticket_id', t.id).order('created_at').limit(30),
         t.case_id ? supabase.from('test_cases').select('preconditions, steps, test_data, expected').eq('id', t.case_id).maybeSingle() : Promise.resolve({ data: null }),
+        // The lists leave the description out; one ticket in full reads it.
+        supabase.from('tickets').select('description').eq('id', t.id).maybeSingle(),
       ])
       const who = (p: unknown) => (p as { name: string } | null)?.name ?? null
       return {
-        ...ticketBrief(ctx, t), description: t.description, defer_reason: t.defer_reason,
+        ...ticketBrief(ctx, t), description: full?.description ?? null, defer_reason: t.defer_reason,
         history: (events ?? []).map((e) => ({ at: e.at, from: e.from_state, to: e.to_state, note: e.note, by: who(e.people) })),
         comments: (comments ?? []).map((c) => ({ at: c.created_at, by: who(c.people), text: c.body })),
         test_case: tc,

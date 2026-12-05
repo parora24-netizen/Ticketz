@@ -55,7 +55,8 @@ export type TicketRow = {
   kind: 'defect' | 'test_mismatch' | 'task'
   case_id: string | null
   title: string
-  description: string | null
+  /** Not in the lists (loadTickets): it was 40% of their data and nothing there shows it. */
+  description?: string | null
   severity: Priority
   state: TicketState
   owner_id: string | null
@@ -178,10 +179,12 @@ export async function loadCasesById(ids: string[]): Promise<CaseRow[]> {
   return out.sort((a, b) => a.area_sort - b.area_sort || a.tc_id.localeCompare(b.tc_id, undefined, { numeric: true }))
 }
 
+/** Every ticket, for lists and counts: everything but the description, which only a ticket's own page reads. */
+const TICKET_LIST_COLUMNS = 'id, key, legacy_key, kind, case_id, title, severity, state, owner_id, owner_name, found_in_sprint_id, current_sprint_id, fixed_in_build, defer_reason, logged_on, updated_at, tc_id, zone, page, area_id, blocked_reason, blocked_ask, blocked_at, created_by, focus, tester_id, tester_name'
 export const loadTickets = cache(async function loadTickets(): Promise<TicketRow[]> {
   const supabase = await createClient()
   return fetchAll<TicketRow>((from, to) =>
-    supabase.from('ticket_list').select('*').order('logged_on', { ascending: false }).order('key').range(from, to),
+    supabase.from('ticket_list').select(TICKET_LIST_COLUMNS).order('logged_on', { ascending: false }).order('key').range(from, to),
   )
 })
 

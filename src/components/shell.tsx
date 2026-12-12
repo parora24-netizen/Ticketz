@@ -18,6 +18,7 @@ const TITLES: [string, string][] = [
   ['/release', 'Release'],
   ['/plan', 'Release'],
   ['/areas', 'Release'],
+  ['/replatform', 'Re-platform'],
   ['/admin', 'Admin'],
   ['/search', 'Search'],
 ]

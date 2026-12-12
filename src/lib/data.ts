@@ -268,9 +268,11 @@ export function runningSprints(sprints: Sprint[], today = new Date().toISOString
   return (['qa', 'dev'] as const).map((t) => currentSprint(sprints, today, t)).filter((s): s is Sprint => !!s)
 }
 
-/** "1 day left", "3 days left" (never negative). */
+/** "1 day left", "3 days left", "due today", or once past it "2 days late". */
 export function daysLeft(date: string): string {
-  const n = Math.max(daysUntil(date), 0)
+  const n = daysUntil(date)
+  if (n < 0) return n === -1 ? '1 day late' : `${-n} days late`
+  if (n === 0) return 'due today'
   return n === 1 ? '1 day left' : `${n} days left`
 }
 

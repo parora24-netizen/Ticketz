@@ -2,7 +2,9 @@ import { PageHeader } from '@/components/ui'
 import { getMe } from '@/lib/auth'
 import { loadPeople } from '@/lib/data'
 import { createClient } from '@/lib/supabase/server'
-import { HORIZON_LABEL, ReplatformGrid, type RoadmapRow } from './replatform-grid'
+import { ReplatformGrid, type RoadmapRow } from './replatform-grid'
+
+const HORIZON_LABEL = { now: 'Now', next: 'Next', q1: 'Q1' } as const
 
 const HORIZON_NOTE = { now: 'Basic clean-up: security, lost records, risky components', next: 'Performance, reliability and scale', q1: 'Self-service and multi-tenancy' } as const
 
@@ -25,7 +27,7 @@ export default async function ReplatformPage() {
   const first = rows.filter((r) => r.first && r.status !== 'done')
   return (
     <>
-      <PageHeader title="Re-platform" sub="Engineering work outside the release, in tracks by horizon. The test runs do not close this work: each task says when it is done." />
+      <PageHeader sub="Engineering work outside the release, in tracks by horizon. The test runs do not close this work: each task says when it is done." />
       {first.length > 0 && (
         <p className="mb-3 border-l-4 border-[var(--warn)] bg-[var(--warn-soft)] px-3 py-2 text-[13px]">
           <b>Do first:</b> {first.map((r) => `RP-${r.num} ${r.title}`).join(' · ')}

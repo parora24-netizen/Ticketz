@@ -66,52 +66,44 @@ export default async function SprintsPage({ searchParams }: { searchParams: Prom
     }
   })
 
-  // Tracks: every sprint still open, side by side. Tests run every night across all pages, so the
-  // sprints fill in parallel; each keeps its scope and its target date, and closes when it is done.
+  // Tracks: the fix sprints side by side, closed ones included (S1 stays as the finished mark to beat).
+  // Tests run every night across all pages, so the sprints fill in parallel; each keeps its scope and
+  // its target date. The regression sprint is left out for now.
   const todayIso = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)
   const OPEN = ['new', 'triaged', 'in_fix', 'reopened']
-  const tracks = sprints.filter((s) => s.status !== 'closed' && !isEarlierSprint(s)).sort((a, b) => a.starts_on.localeCompare(b.starts_on)).map((s) => {
+  const DONE = ['closed', 'deferred', 'duplicate']
+  const tracks = sprints.filter((s) => s.kind === 'fix' && !isEarlierSprint(s)).sort((a, b) => a.starts_on.localeCompare(b.starts_on)).map((s, i) => {
     const areaIds = new Set(sprintAreas.filter((x) => x.sprint_id === s.id).map((x) => x.area_id))
     const own = tickets.filter((t) => t.current_sprint_id === s.id)
-    const asksHere = (openAsks ?? []).filter((a) => ((a.ask_cases ?? []) as unknown as { test_cases: { area_id: string } | { area_id: string }[] | null }[])
+    const asksHere = s.status === 'closed' ? 0 : (openAsks ?? []).filter((a) => ((a.ask_cases ?? []) as unknown as { test_cases: { area_id: string } | { area_id: string }[] | null }[])
       .some((l) => { const c = Array.isArray(l.test_cases) ? l.test_cases[0] : l.test_cases; return !!c && areaIds.has(c.area_id) })).length
     const days = Math.round((Date.parse(s.ends_on) - Date.parse(todayIso)) / 864e5)
+    const done = own.filter((t) => DONE.includes(t.state)).length
+    const blocked = own.filter((t) => OPEN.includes(t.state) && t.blocked_reason).length
     return {
-      s, owner: people.find((p) => p.id === s.owner_id)?.name ?? null, days,
-      open: own.filter((t) => OPEN.includes(t.state)).length,
-      inFix: own.filter((t) => t.state === 'in_fix').length,
+      s, owner: people.find((p) => p.id === s.owner_id)?.name ?? null, days, hue: TRACK_HUES[i % TRACK_HUES.length],
+      total: own.length, done, pct: own.length ? Math.round((done / own.length) * 100) : 0,
       retest: own.filter((t) => t.state === 'ready_for_retest').length,
-      blocked: own.filter((t) => OPEN.includes(t.state) && t.blocked_reason).length,
+      inFix: own.filter((t) => t.state === 'in_fix' && !t.blocked_reason).length,
+      open: own.filter((t) => OPEN.includes(t.state) && t.state !== 'in_fix' && !t.blocked_reason).length,
+      blocked,
       asks: asksHere,
     }
   })
+  const allTotal = tracks.reduce((n, t) => n + t.total, 0)
+  const allDone = tracks.reduce((n, t) => n + t.done, 0)
 
   return (
     <>
       <Tabs items={openSprintTabs(sprints)} active="all" />
       {tracks.length > 0 && (
-        <section aria-label="Tracks" className="mb-4">
-          <h2 className="label mb-2">Tracks: every open sprint, side by side</h2>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {tracks.map((t) => {
-              const late = t.days < 0
-              return (
-                <Link key={t.s.id} href={`/sprints/${t.s.id}`} className={`card block p-3 hover:border-[var(--navy)] ${late ? 'border-l-4 border-l-[var(--crit)]' : ''}`}>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <b className="text-[14px] text-[var(--navy-ink)]">{t.s.name}</b>
-                    <span className={`text-[12px] tabular-nums ${late ? 'font-semibold text-[var(--crit)]' : t.days <= 2 ? 'text-[var(--warn)]' : 'text-[var(--muted)]'}`}>
-                      {late ? `${-t.days} day${t.days === -1 ? '' : 's'} late` : t.days === 0 ? 'due today' : `${t.days} day${t.days === 1 ? '' : 's'} left`} · {fmtDate(t.s.ends_on)}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 line-clamp-2 text-[12px] text-[var(--muted)]">{t.s.goal ?? ''}{t.owner ? ` · ${t.owner}` : ''}</p>
-                  <dl className="mt-2 grid grid-cols-5 gap-1 text-center text-[11px]">
-                    {([['Open', t.open, ''], ['In fix', t.inFix, ''], ['Retest', t.retest, ''], ['Blocked', t.blocked, t.blocked ? 'text-[var(--warn)]' : ''], ['Asks', t.asks, '']] as const).map(([k, v, c]) => (
-                      <div key={k}><dd className={`text-[16px] font-semibold tabular-nums ${c}`}>{v}</dd><dt className="text-[var(--muted)]">{k}</dt></div>
-                    ))}
-                  </dl>
-                </Link>
-              )
-            })}
+        <section aria-label="Tracks" className="mb-5">
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="label">Tracks: the sprints side by side</h2>
+            <span className="text-[12px] text-[var(--muted)]"><b className="tabular-nums text-[var(--navy-ink)]">{allDone}</b> of <span className="tabular-nums">{allTotal}</span> tickets done across them · <b className="tabular-nums text-[var(--good)]">{allTotal ? Math.round((allDone / allTotal) * 100) : 0}%</b></span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-4">
+            {tracks.map((t) => <TrackTile key={t.s.id} t={t} />)}
           </div>
         </section>
       )}
@@ -120,5 +112,83 @@ export default async function SprintsPage({ searchParams }: { searchParams: Prom
       <SprintsGrid rows={rows} />
       <p className="mt-3 text-[12.5px]"><Link href={showEarlier ? '/sprints' : '/sprints?earlier=1'} className="text-[var(--accent)] hover:underline">{showEarlier ? 'Hide earlier sprints' : 'Earlier sprints (T1, F1)'}</Link></p>
     </>
+  )
+}
+
+/** One colour per track, in order: S1, S2, S3, S4. */
+const TRACK_HUES = [
+  { main: '#4f46e5', soft: '#eef0ff', deep: '#312e81' },
+  { main: '#db2777', soft: '#fdecf4', deep: '#831843' },
+  { main: '#0891b2', soft: '#e6f6fa', deep: '#164e63' },
+  { main: '#ea580c', soft: '#fff1e8', deep: '#7c2d12' },
+]
+
+const SEGMENTS = [
+  { key: 'done', label: 'Done', color: '#16a34a' },
+  { key: 'retest', label: 'Retest', color: '#0d9488' },
+  { key: 'inFix', label: 'In fix', color: '#2563eb' },
+  { key: 'open', label: 'Open', color: '#f59e0b' },
+  { key: 'blocked', label: 'Blocked', color: '#dc2626' },
+] as const
+
+type TrackView = {
+  s: { id: string; name: string; status: string; goal: string | null; starts_on: string; ends_on: string }
+  owner: string | null; days: number; hue: (typeof TRACK_HUES)[number]
+  total: number; done: number; pct: number; retest: number; inFix: number; open: number; blocked: number; asks: number
+}
+
+function TrackTile({ t }: { t: TrackView }) {
+  const closed = t.s.status === 'closed'
+  const late = !closed && t.days < 0
+  const when = closed ? 'Closed' : late ? `${-t.days} day${t.days === -1 ? '' : 's'} late` : t.days === 0 ? 'Due today' : `${t.days} day${t.days === 1 ? '' : 's'} left`
+  const initials = (t.owner ?? '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
+  const ring = `conic-gradient(${t.hue.main} ${t.pct * 3.6}deg, ${t.hue.soft} 0deg)`
+  return (
+    <Link href={`/sprints/${t.s.id}`} className="group block overflow-hidden rounded-[4px] border border-[var(--line)] bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md" style={{ borderTop: `4px solid ${t.hue.main}` }}>
+      <div className="flex items-start gap-3 px-3.5 pt-3 pb-2.5" style={{ background: `linear-gradient(135deg, ${t.hue.soft}, #ffffff 70%)` }}>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <b className="heading text-[20px] leading-none" style={{ color: t.hue.deep }}>{t.s.name}</b>
+            <span className="rounded-full px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide" style={closed ? { background: '#dcfce7', color: '#166534' } : { background: t.hue.main, color: '#fff' }}>{closed ? '✓ Closed' : t.s.status === 'active' ? 'Running' : 'Planned'}</span>
+          </div>
+          <p className="mt-1 line-clamp-2 text-[12px] text-[var(--ink-2)]">{t.s.goal ?? ''}</p>
+        </div>
+        <div className="grid size-[58px] shrink-0 place-items-center rounded-full" style={{ background: ring }} aria-label={`${t.pct}% complete`}>
+          <div className="grid size-[44px] place-items-center rounded-full bg-white">
+            <span className="text-[14px] font-bold tabular-nums" style={{ color: t.hue.deep }}>{t.pct}%</span>
+          </div>
+        </div>
+      </div>
+      <div className="space-y-2.5 px-3.5 pt-1 pb-3">
+        <div className="flex items-center justify-between gap-2 text-[12px]">
+          <span className="flex items-center gap-1.5">
+            <span className="grid size-6 place-items-center rounded-full text-[10px] font-bold text-white" style={{ background: t.hue.main }}>{initials}</span>
+            <span><span className="text-[var(--muted)]">Owner </span><b className="text-[var(--ink)]">{t.owner ?? 'No one'}</b></span>
+          </span>
+          <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${closed ? 'bg-[var(--good-soft)] text-[var(--good)]' : late ? 'bg-[var(--crit-soft)] text-[var(--crit)]' : t.days <= 3 ? 'bg-[var(--warn-soft)] text-[var(--warn)]' : 'bg-[var(--row)] text-[var(--ink-2)]'}`}>{when}</span>
+        </div>
+        <div>
+          <div className="mb-1 flex justify-between text-[11px] text-[var(--muted)]">
+            <span><b className="tabular-nums text-[var(--ink)]">{t.done}</b> of <span className="tabular-nums">{t.total}</span> tickets done</span>
+            <span className="tabular-nums">{fmtDate(t.s.starts_on)} → {fmtDate(t.s.ends_on)}</span>
+          </div>
+          <div className="flex h-2.5 overflow-hidden rounded-full bg-[var(--row)]">
+            {SEGMENTS.map((g) => t[g.key] > 0 && <span key={g.key} title={`${g.label}: ${t[g.key]}`} style={{ width: `${(t[g.key] / Math.max(t.total, 1)) * 100}%`, background: g.color }} />)}
+          </div>
+        </div>
+        <dl className="grid grid-cols-5 gap-1 text-center">
+          {SEGMENTS.slice(1).map((g) => (
+            <div key={g.key} className="rounded-[3px] py-1" style={{ background: t[g.key] ? `${g.color}14` : 'var(--row)' }}>
+              <dd className="text-[15px] font-bold tabular-nums" style={{ color: t[g.key] ? g.color : 'var(--faint)' }}>{t[g.key]}</dd>
+              <dt className="text-[10.5px] text-[var(--muted)]">{g.label}</dt>
+            </div>
+          ))}
+          <div className="rounded-[3px] py-1" style={{ background: t.asks ? '#7c3aed14' : 'var(--row)' }}>
+            <dd className="text-[15px] font-bold tabular-nums" style={{ color: t.asks ? '#7c3aed' : 'var(--faint)' }}>{t.asks}</dd>
+            <dt className="text-[10.5px] text-[var(--muted)]">Asks</dt>
+          </div>
+        </dl>
+      </div>
+    </Link>
   )
 }

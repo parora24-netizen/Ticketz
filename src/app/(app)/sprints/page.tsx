@@ -140,7 +140,7 @@ type TrackView = {
 function TrackTile({ t }: { t: TrackView }) {
   const closed = t.s.status === 'closed'
   const late = !closed && t.days < 0
-  const when = closed ? 'Closed' : late ? `${-t.days} day${t.days === -1 ? '' : 's'} late` : t.days === 0 ? 'Due today' : `${t.days} day${t.days === 1 ? '' : 's'} left`
+  const when = closed ? `Ended ${fmtDate(t.s.ends_on)}` : late ? `${-t.days} day${t.days === -1 ? '' : 's'} late` : t.days === 0 ? 'Due today' : `${t.days} day${t.days === 1 ? '' : 's'} left`
   const initials = (t.owner ?? '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
   const ring = `conic-gradient(${t.hue.main} ${t.pct * 3.6}deg, ${t.hue.soft} 0deg)`
   return (

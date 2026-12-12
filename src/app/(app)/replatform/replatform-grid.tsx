@@ -22,7 +22,7 @@ const TONE: Record<string, 'muted' | 'accent' | 'warn' | 'good'> = { not_started
 const today = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)
 
 /** Every re-platform task: owner, target and status are edited in place. */
-export function ReplatformGrid({ rows, people }: { rows: RoadmapRow[]; people: { id: string; name: string }[] }) {
+export function ReplatformGrid({ rows, people, above }: { rows: RoadmapRow[]; people: { id: string; name: string }[]; above?: React.ReactNode }) {
   const router = useRouter()
   const owners = [{ value: '__none', label: 'No owner' }, ...people.map((p) => ({ value: p.id, label: p.name }))]
   const cols: Column<RoadmapRow>[] = [
@@ -44,7 +44,7 @@ export function ReplatformGrid({ rows, people }: { rows: RoadmapRow[]; people: {
   ]
   return (
     <DataGrid rows={rows} columns={cols} csvName="re-platform" selectable searchPlaceholder="Search re-platform tasks"
-      defaultSort={[{ key: 'num', dir: 1 }]}
+      defaultSort={[{ key: 'num', dir: 1 }]} above={above}
       charts={[{ key: 'horizon', title: 'By horizon', order: ['Now', 'Next', 'Q1'] }, { key: 'status', title: 'By status', order: ['Not started', 'In progress', 'Blocked', 'Done'] }, { key: 'track', title: 'By track' }, { key: 'owner', title: 'By owner' }]}
       onSave={async (ids, patch) => {
         const p: Parameters<typeof updateRoadmapTasks>[1] = {}

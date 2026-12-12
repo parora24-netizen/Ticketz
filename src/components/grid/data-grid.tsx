@@ -52,6 +52,8 @@ type Props<T extends { id: string }> = {
   footerNote?: string
   /** Small bar charts above the grid, one per column key; clicking a bar filters that column. */
   charts?: ChartSpec[]
+  /** The page's own cards above the grid; the Hide charts button hides them along with the charts. */
+  above?: React.ReactNode
   /** Keep this person's search, filters and sort for next time (off when a link opened the grid with filters of its own). */
   remember?: boolean
   /**
@@ -81,7 +83,7 @@ const EMPTY = '(blank)'
  */
 export function DataGrid<T extends { id: string }>({
   rows, columns, onSave, bulkFields = [], bulkActions = [], csvName = 'export', toolbar, actions,
-  defaultSort = [], defaultFilters, initialFilters, searchPlaceholder = 'Search', emptyText = 'No rows.', selectable = true, footerNote, charts, remember = true, fill = true, onView, summary,
+  defaultSort = [], defaultFilters, initialFilters, searchPlaceholder = 'Search', emptyText = 'No rows.', selectable = true, footerNote, charts, above, remember = true, fill = true, onView, summary,
 }: Props<T>) {
   const [overrides, setOverrides] = useState<Record<string, Record<string, string | null>>>({})
   const [filters, setFilters] = useState<Record<string, Filter>>(() =>
@@ -327,13 +329,14 @@ export function DataGrid<T extends { id: string }>({
   return (
     <div className={`flex min-h-0 flex-col ${fill ? 'grid-fill flex-1' : ''}`}>
       {summary?.({ charts: chartData, rowsFor: (key) => rows.filter((r) => matches(r, key)), toggle: toggleChartValue })}
+      {showCharts && above}
       {/* Toolbar: search and scope on the left, the page's buttons on the right. */}
       <div className="flex flex-wrap items-center gap-2 pb-3">
         <SearchInput value={query} onChange={setQuery} placeholder={searchPlaceholder} label="Search" className="w-64" />
         {toolbar}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {actions}
-          {charts && charts.length > 0 && !summary && (
+          {((charts && charts.length > 0) || above) && !summary && (
             <button type="button" onClick={toggleCharts} className="btn" aria-pressed={!showCharts}>{showCharts ? 'Hide charts' : 'Show charts'}</button>
           )}
           <div className="relative">

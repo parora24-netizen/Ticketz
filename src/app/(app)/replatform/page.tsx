@@ -32,6 +32,7 @@ export default async function ReplatformPage() {
   return (
     <>
       <PageHeader sub="Engineering work outside the release, in tracks by horizon. The test runs do not close this work: each task says when it is done." />
+      <ReplatformGrid above={<>
       {first.length > 0 && (
         <p className="mb-3 border-l-4 border-[var(--warn)] bg-[var(--warn-soft)] px-3 py-2 text-[13px]">
           <b>Do first:</b> {first.map((r) => `RP-${r.num} ${r.title}`).join(' · ')}
@@ -64,7 +65,7 @@ export default async function ReplatformPage() {
           )
         })}
       </div>
-      <ReplatformGrid rows={rows} people={people.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }))} />
+      </>} rows={rows} people={people.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }))} />
     </>
   )
 }

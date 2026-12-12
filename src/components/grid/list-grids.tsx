@@ -17,7 +17,6 @@ export function SprintsGrid({ rows }: { rows: SprintRow[] }) {
   const cols: Column<SprintRow>[] = [
     { key: 'name', header: 'Sprint', width: 90, value: (r) => r.name,
       render: (r) => <Link href={sprintHref(r)} className="font-semibold text-[var(--accent)] hover:underline">{r.name}{r.current ? ' · now' : ''}</Link> },
-    { key: 'kind', header: 'Type', width: 100, value: (r) => r.kind },
     { key: 'status', header: 'Status', width: 110, value: (r) => r.status,
       render: (r) => <Chip tone={r.status === 'Running' ? 'accent' : r.status === 'Closed' ? 'good' : 'muted'}>{r.status}</Chip> },
     { key: 'dates', header: 'Dates', width: 150, value: (r) => r.dates, sortValue: (r) => r.starts_on },
@@ -40,7 +39,7 @@ export function SprintsGrid({ rows }: { rows: SprintRow[] }) {
         </Link>
       ) : none },
   ]
-  return <DataGrid fill={false} rows={rows} columns={cols} csvName="sprints" selectable={false} charts={[{ key: 'kind', title: 'By type', order: ['Triage', 'Test', 'Fix', 'Regression'] }, { key: 'status', title: 'By status', order: ['Running', 'Planned', 'Closed'] }]} defaultSort={[{ key: 'dates', dir: 1 }]} searchPlaceholder="Search sprints" />
+  return <DataGrid fill={false} rows={rows} columns={cols} csvName="sprints" selectable={false} charts={[{ key: 'status', title: 'By status', order: ['Running', 'Planned', 'Closed'] }]} defaultSort={[{ key: 'dates', dir: 1 }]} searchPlaceholder="Search sprints" />
 }
 
 // ---- Plan ------------------------------------------------------------------------------------

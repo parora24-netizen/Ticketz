@@ -2,7 +2,7 @@ import Link from '@/components/link'
 import { workingDaysBetween } from '@/lib/schedule'
 import { Flash } from '@/components/flash'
 import { SprintsGrid } from '@/components/grid/list-grids'
-import { Tabs, nowSprints, sprintTabs } from '@/components/tabs'
+import { Tabs, openSprintTabs } from '@/components/tabs'
 import { PageHeader } from '@/components/ui'
 import { runningSprints, fmtDate, isEarlierSprint, loadAreas, loadPeople, loadSprintAreas, loadSprints, loadHolidays, fetchAll } from '@/lib/data'
 import { createClient } from '@/lib/supabase/server'
@@ -88,7 +88,7 @@ export default async function SprintsPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <Tabs items={sprintTabs(nowSprints(sprints, running))} active="all" />
+      <Tabs items={openSprintTabs(sprints)} active="all" />
       {tracks.length > 0 && (
         <section aria-label="Tracks" className="mb-4">
           <h2 className="label mb-2">Tracks: every open sprint, side by side</h2>

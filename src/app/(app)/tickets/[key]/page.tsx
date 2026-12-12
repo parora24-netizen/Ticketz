@@ -1,3 +1,4 @@
+import Link from '@/components/link'
 import { MentionTextarea } from '@/components/mentions'
 import { TicketTimeline } from '@/components/ticket-timeline'
 import { changeEntries, type ChangeRow } from '@/lib/activity'
@@ -80,7 +81,7 @@ export default async function TicketPage({
   return (
     <>
       <TicketNav current={t.key} fallback={fallback.includes(t.key) ? fallback : [t.key, ...fallback]} />
-      <PageHeader title={t.title} sub={<>{t.focus && <><FocusStar /> Focus · </>}<span className="mono">{t.key}</span>{t.legacy_key && <span className="text-[var(--faint)]"> (was <span className="mono">{t.legacy_key}</span>)</span>}{t.tc_id && <> · <CaseLink tcId={t.tc_id} /></>}{t.zone && ` · ${t.zone} · ${t.page}`}</>}>
+      <PageHeader title={t.title} sub={<>{t.focus && <><FocusStar /> Focus · </>}<span className="mono">{t.key}</span>{t.legacy_key && <span className="text-[var(--faint)]"> (was <span className="mono">{t.legacy_key}</span>)</span>}{t.tc_id && <> · <CaseLink tcId={t.tc_id} /></>}{t.roadmap_num && <> · Re-platform <Link href={`/replatform/${t.roadmap_num}`} className="mono text-[var(--accent)] hover:underline">RP-{t.roadmap_num}</Link></>}{t.zone && ` · ${t.zone} · ${t.page}`}</>}>
         {me.role === 'lead' && !resolved && <FocusToggle ticketId={t.id} focus={!!t.focus} />}
         {t.owner_id !== me.id && !resolved && (
           <form action={assignToMe}>

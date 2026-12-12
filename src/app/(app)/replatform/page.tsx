@@ -15,14 +15,18 @@ const HORIZON_NOTE = { now: 'Basic clean-up: security, lost records, risky compo
 export default async function ReplatformPage() {
   await getMe()
   const supabase = await createClient()
-  const [{ data }, people] = await Promise.all([
+  const [{ data }, people, { data: tix }] = await Promise.all([
     supabase.from('roadmap_tasks').select('*').order('sort'),
     loadPeople(),
+    supabase.from('tickets').select('roadmap_task_id, state').not('roadmap_task_id', 'is', null),
   ])
+  const ticketsOf = (id: string) => (tix ?? []).filter((t) => t.roadmap_task_id === id)
+  const isOpen = (s: string) => !['closed', 'deferred', 'duplicate'].includes(s)
   const name = new Map(people.map((p) => [p.id, p.name]))
   const rows: RoadmapRow[] = (data ?? []).map((t) => ({
     id: t.id, num: t.num, horizon: t.horizon, track: t.track, title: t.title, detail: t.detail, done_check: t.done_check,
     owner_id: t.owner_id, owner: t.owner_id ? name.get(t.owner_id) ?? null : null, target_on: t.target_on, status: t.status, first: t.first, sort: t.sort,
+    tickets_all: ticketsOf(t.id).length, tickets_open: ticketsOf(t.id).filter((x) => isOpen(x.state as string)).length,
   }))
   const first = rows.filter((r) => r.first && r.status !== 'done')
   return (

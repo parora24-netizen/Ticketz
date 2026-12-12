@@ -1,5 +1,6 @@
 'use client'
 
+import Link from '@/components/link'
 import { useRouter } from 'next/navigation'
 import { DataGrid, type Column } from '@/components/grid/data-grid'
 import { Chip } from '@/components/ui'
@@ -8,6 +9,7 @@ import { updateRoadmapTasks } from './actions'
 export type RoadmapRow = {
   id: string; num: number; horizon: 'now' | 'next' | 'q1'; track: string; title: string; detail: string | null
   done_check: string | null; owner: string | null; owner_id: string | null; target_on: string | null; status: string; first: boolean; sort: number
+  tickets_open: number; tickets_all: number
 }
 
 export const HORIZON_LABEL = { now: 'Now', next: 'Next', q1: 'Q1' } as const
@@ -24,11 +26,14 @@ export function ReplatformGrid({ rows, people }: { rows: RoadmapRow[]; people: {
   const router = useRouter()
   const owners = [{ value: '__none', label: 'No owner' }, ...people.map((p) => ({ value: p.id, label: p.name }))]
   const cols: Column<RoadmapRow>[] = [
-    { key: 'num', header: '#', width: 70, mono: true, value: (r) => `RP-${r.num}`, sortValue: (r) => (r.first ? -1 : 0) * 1e6 + ['now', 'next', 'q1'].indexOf(r.horizon) * 1e4 + r.sort },
+    { key: 'num', header: '#', width: 70, mono: true, value: (r) => `RP-${r.num}`, sortValue: (r) => (r.first ? -1 : 0) * 1e6 + ['now', 'next', 'q1'].indexOf(r.horizon) * 1e4 + r.sort,
+      render: (r) => <Link href={`/replatform/${r.num}`} className="font-medium text-[var(--accent)] hover:underline">RP-{r.num}</Link> },
     { key: 'horizon', header: 'Horizon', width: 80, value: (r) => HORIZON_LABEL[r.horizon], sortValue: (r) => ['now', 'next', 'q1'].indexOf(r.horizon) },
     { key: 'track', header: 'Track', width: 190, value: (r) => r.track },
     { key: 'title', header: 'Task', width: 420, value: (r) => r.title,
-      render: (r) => <span title={r.detail ?? undefined}>{r.first && <Chip tone="warn">Do first</Chip>} {r.title}</span> },
+      render: (r) => <Link href={`/replatform/${r.num}`} title={r.detail ?? undefined} className="hover:underline">{r.first && <Chip tone="warn">Do first</Chip>} {r.title}</Link> },
+    { key: 'tickets', header: 'Tickets', width: 90, align: 'right', value: (r) => r.tickets_all ? `${r.tickets_open} open / ${r.tickets_all}` : '', sortValue: (r) => r.tickets_open,
+      render: (r) => r.tickets_all ? <span className="tabular-nums">{r.tickets_open}<span className="text-[var(--muted)]"> / {r.tickets_all}</span></span> : <span className="text-[var(--faint)]">—</span> },
     { key: 'done_check', header: 'Done when', width: 320, value: (r) => r.done_check ?? '', edit: { field: 'done_check', kind: 'text' } },
     { key: 'owner', header: 'Owner', width: 130, value: (r) => r.owner ?? 'No owner', edit: { field: 'owner_id', kind: 'select', options: owners },
       render: (r) => r.owner ?? <span className="text-[var(--faint)]">No owner</span> },

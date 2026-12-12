@@ -317,13 +317,14 @@ const today = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 1
 export async function loadInbox(db: Db, person: { id: string; role: string }): Promise<InboxItem[]> {
   const now = today()
   // Every read that does not depend on another goes out at once; the sections below then run side by side.
-  const [leadIds, { data: asks }, { data: retests }, { data: pages }, { data: people }, { data: answered }] = await Promise.all([
+  const [leadIds, { data: asks }, { data: retests }, { data: pages }, { data: people }, { data: answered }, { data: roadmap }] = await Promise.all([
     oversightIds(db),
     db.from('asks').select('id, key, kind, title, owner_id, due_on, created_at, suite_need, handed_from_id, ask_cases(test_cases(areas(zone)))').eq('state', 'open'),
     db.from('tickets').select('key, title, state, severity, areas(zone)').in('state', ['new', 'triaged', 'in_fix', 'reopened', 'ready_for_retest']).eq('owner_id', person.id),
     db.from('areas').select('id, zone, page, owner_id').eq('owner_id', person.id),
     db.from('people').select('id, name'),
     db.from('asks').select('key, title, outcome, resolved_by').eq('state', 'answered').eq('created_by', person.id).order('resolved_at'),
+    db.from('roadmap_tasks').select('num, title, track, status, target_on, first').eq('owner_id', person.id).neq('status', 'done').order('sort'),
   ])
   const lead = leadIds.includes(person.id)
   const name = new Map((people ?? []).map((p) => [p.id, p.name]))
@@ -342,6 +343,9 @@ export async function loadInbox(db: Db, person: { id: string; role: string }): P
           : !a.owner_id ? 'No owner yet' : `Overdue with ${name.get(a.owner_id) ?? 'someone'}` })
     }
   }
+  // Re-platform tasks they own and have not finished.
+  for (const r of roadmap ?? []) items.push({ type: 'roadmap', title: `RP-${r.num}: ${r.title}`, href: `/replatform/${r.num}`, due_on: r.target_on, overdue: !!r.target_on && r.target_on < now,
+    detail: [r.first && 'Do first', r.track, r.status === 'blocked' ? 'blocked' : r.status === 'in_progress' ? 'in progress' : 'not started'].filter(Boolean).join(' · ') })
   // Tickets they own: each Critical and High one by name, the rest as one line to the list.
   const STATE: Record<string, string> = { new: 'not started', triaged: 'triaged', in_fix: 'in fix', reopened: 'reopened' }
   const mine = (retests ?? []).filter((t) => t.state !== 'ready_for_retest')

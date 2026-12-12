@@ -6,7 +6,7 @@ import { SprintProgress } from '@/components/board/sprint-progress'
 import { LineChart } from '@/components/charts/line-chart'
 import { Flash } from '@/components/flash'
 import { SubmitButton } from '@/components/submit-button'
-import { Tabs, nowSprints, sprintTabs } from '@/components/tabs'
+import { Tabs, nowSprints, openSprintTabs } from '@/components/tabs'
 import { Chip, PageHeader, PriorityChip, StateChip, TicketLink } from '@/components/ui'
 import { getMe } from '@/lib/auth'
 import { RUNNER_EMAIL } from '@/lib/ci-api'
@@ -107,7 +107,7 @@ export default async function SprintPage({
 
   return (
     <>
-      <Tabs items={[...sprintTabs(nowS), ...(nowS.some((n) => n.id === id) ? [] : [{ key: id, href: sprintHref(sprint), label: `Sprint ${sprint.name}` }])]} active={id} />
+      <Tabs items={[...openSprintTabs(sprints), ...(sprint.status === 'closed' ? [{ key: id, href: sprintHref(sprint), label: `${sprint.name} (closed)` }] : [])]} active={id} />
       <PageHeader
         title={`Sprint ${sprint.name}`}
         sub={[`${fmtDate(sprint.starts_on)} to ${fmtDate(sprint.ends_on)}`, areaIds.length && `${areaIds.length} areas · ${cases.length} cases`, sprint.goal].filter(Boolean).join(' · ')}>

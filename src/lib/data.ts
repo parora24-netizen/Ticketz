@@ -100,13 +100,13 @@ const sharedPage = unstable_cache(async (list: SharedList, page: number): Promis
   const db = createServiceClient()
   const from = page * 1000, to = from + 999
   const q = list === 'cases' ? db.from('case_latest').select('*').order('area_sort').order('tc_id').range(from, to)
-    : list === 'tickets' ? db.from('ticket_list').select(TICKET_LIST_COLUMNS).order('logged_on', { ascending: false }).order('key').range(from, to)
+    : list === 'tickets' ? db.from('ticket_list').select(TICKET_LIST_COLUMNS).is('roadmap_task_id', null).order('logged_on', { ascending: false }).order('key').range(from, to)
     : list === 'ticket_events' ? db.from('ticket_events').select('ticket_id, to_state, at').order('at').order('id').range(from, to)
     : db.from('test_runs').select('case_id, result, recorded_at').eq('kind', 'manual').order('recorded_at').order('id').range(from, to)
   const { data, error } = await q
   if (error) throw new Error(error.message)
   return data ?? []
-}, ['launchpad-shared-list-v1'], { revalidate: 60, tags: ['shared-lists'] })
+}, ['launchpad-shared-list-v2'], { revalidate: 60, tags: ['shared-lists'] })
 
 /** A whole shared list, its pieces read three at a time. */
 async function sharedList<T>(list: SharedList): Promise<T[]> {
@@ -211,7 +211,7 @@ export async function loadCasesById(ids: string[]): Promise<CaseRow[]> {
   return out.sort((a, b) => a.area_sort - b.area_sort || a.tc_id.localeCompare(b.tc_id, undefined, { numeric: true }))
 }
 
-/** Every ticket, for lists and counts: everything but the description, which only a ticket's own page reads. */
+/** Every release ticket, for lists and counts: everything but the description, which only a ticket's own page reads. Re-platform tickets (ENG) are not in it. */
 const TICKET_LIST_COLUMNS = 'id, key, legacy_key, kind, case_id, title, severity, state, owner_id, owner_name, found_in_sprint_id, current_sprint_id, fixed_in_build, defer_reason, logged_on, updated_at, tc_id, zone, page, area_id, blocked_reason, blocked_ask, blocked_at, created_by, focus, tester_id, tester_name'
 export const loadTickets = cache(async function loadTickets(): Promise<TicketRow[]> {
   return sharedList<TicketRow>('tickets')

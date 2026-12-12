@@ -11,7 +11,7 @@ type Item = { href: string; label: string; icon: (p: { className?: string }) => 
 /** The process, top to bottom: my work, the sprint where testing happens, its tickets and cases, the daily check-in, the release. */
 const ITEMS: Item[] = [
   { href: '/', label: 'For you', icon: HomeIcon, match: ['/mine'] },
-  { href: '/sprint', label: 'Sprints', icon: SprintIcon, match: ['/sprint', '/sprints'] },
+  { href: '/sprints', label: 'Sprints', icon: SprintIcon, match: ['/sprint', '/sprints'] },
   { href: '/tickets', label: 'Tickets', icon: TicketIcon, match: ['/tickets'] },
   { href: '/asks', label: 'Asks', icon: AskIcon, match: ['/asks'] },
   { href: '/cases/progress', label: 'Test cases', icon: CasesIcon, match: ['/cases'] },

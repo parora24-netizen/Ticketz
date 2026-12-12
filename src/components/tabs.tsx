@@ -51,8 +51,17 @@ const KIND: Record<string, string> = { triage: 'Triage', test: 'Test', fix: 'Fix
 /** One tab per track (Test and Fix run side by side), then the list. */
 export function sprintTabs(now: NowSprint[]) {
   return [
-    ...now.map((n) => ({ key: n.id, href: sprintHref(n), label: `${KIND[n.kind] ?? 'Sprint'} · ${n.running ? n.name : `next ${n.name}`}` })),
     { key: 'all', href: '/sprints', label: 'All sprints' },
+    ...now.map((n) => ({ key: n.id, href: sprintHref(n), label: `${KIND[n.kind] ?? 'Sprint'} · ${n.running ? n.name : `next ${n.name}`}` })),
+  ]
+}
+
+/** All sprints first, then a tab for every sprint still open: they run side by side. */
+export function openSprintTabs(sprints: { id: string; name: string; status: string; starts_on: string }[]) {
+  return [
+    { key: 'all', href: '/sprints', label: 'All sprints' },
+    ...sprints.filter((s) => s.status !== 'closed').sort((a, b) => a.starts_on.localeCompare(b.starts_on))
+      .map((s) => ({ key: s.id, href: sprintHref(s), label: s.name })),
   ]
 }
 

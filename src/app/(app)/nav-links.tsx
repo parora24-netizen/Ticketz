@@ -4,7 +4,7 @@ import Image from 'next/image'
 import Link from '@/components/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { AdminIcon, AskIcon, CasesIcon, HomeIcon, MoreIcon, ReleaseIcon, SprintIcon, TicketIcon } from '@/components/icons'
+import { AdminIcon, AskIcon, CasesIcon, HomeIcon, LayersIcon, MoreIcon, ReleaseIcon, SprintIcon, TicketIcon } from '@/components/icons'
 
 type Item = { href: string; label: string; icon: (p: { className?: string }) => React.ReactNode; match: string[]; lead?: boolean }
 
@@ -16,6 +16,7 @@ const ITEMS: Item[] = [
   { href: '/asks', label: 'Asks', icon: AskIcon, match: ['/asks'] },
   { href: '/cases/progress', label: 'Test cases', icon: CasesIcon, match: ['/cases'] },
   { href: '/release', label: 'Release', icon: ReleaseIcon, match: ['/release', '/plan', '/areas'] },
+  { href: '/replatform', label: 'Re-platform', icon: LayersIcon, match: ['/replatform'] },
   { href: '/admin', label: 'Admin', icon: AdminIcon, match: ['/admin'], lead: true },
 ]
 

@@ -5,7 +5,7 @@ import { serverEnv } from '@/lib/env'
 import { sendCode, setPasswordWithCode, signInWithPassword } from './actions'
 
 const ERRORS: Record<string, string> = {
-  credentials: 'That email and password do not match. First time here? Set a password below.',
+  credentials: 'That email and password do not match. First time here, or forgot it? Ask the lead for a temporary password.',
   domain: 'Use your @vulqan.ai or @mezocliq.com email.',
   send: 'The code could not be sent. Try again in a minute.',
   rate: 'Too many code emails were sent this hour. Ask the lead for a temporary password instead.',
@@ -49,8 +49,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
                 <SubmitButton primary className="w-full" pendingText="Signing in…">Sign in</SubmitButton>
               </form>
               <p className="mt-5 text-[12.5px] text-[var(--muted)]">
-                First time here, or forgot your password? Ask the lead for a temporary password, or{' '}
-                <Link href={`/login?mode=code&next=${encodeURIComponent(nextValue)}`} className="font-semibold text-[var(--accent)] hover:underline">set one by email</Link>
+                First time here, or forgot your password? Ask the lead for a temporary password.
               </p>
             </>
           )}

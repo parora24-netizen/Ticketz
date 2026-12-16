@@ -24,6 +24,21 @@ import { FIX_STAGES, fixStage } from '@/lib/workflow/board-moves'
 import { startSprint } from '../../actions'
 import { CleanupButton } from './cleanup-button'
 
+/** The asks touching a sprint's pages that are still open or answered, with who holds each. */
+async function loadSprintAsks(areaIds: string[], people: { id: string; name: string }[]) {
+  if (!areaIds.length) return []
+  const name = new Map(people.map((p) => [p.id, p.name]))
+  const { data } = await (await createClient()).from('ask_cases')
+    .select('asks!inner(key, title, state, owner_id, created_by), test_cases!inner(area_id)')
+    .in('test_cases.area_id', areaIds).in('asks.state', ['open', 'answered'])
+  const seen = new Map<string, { key: string; title: string; state: 'open' | 'answered'; holder: string | null }>()
+  for (const r of (data ?? []) as unknown as { asks: { key: string; title: string; state: 'open' | 'answered'; owner_id: string | null; created_by: string | null } }[]) {
+    const a = r.asks
+    if (!seen.has(a.key)) seen.set(a.key, { key: a.key, title: a.title, state: a.state, holder: (a.state === 'open' ? (a.owner_id && name.get(a.owner_id)) : (a.created_by && name.get(a.created_by))) || null })
+  }
+  return [...seen.values()]
+}
+
 export default async function SprintPage({
   params, searchParams,
 }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
@@ -52,6 +67,8 @@ export default async function SprintPage({
   const tickets = allTickets.filter((t) => t.current_sprint_id === id)
   const ticketTesters = await loadTicketTesters()
   const waitingAsks = await loadWaitingAsks(loaded)
+  // Asks on this sprint's pages that are not closed: open ones wait on their owner, answered ones on whoever raised them.
+  const sprintAsks = await loadSprintAsks(areaIds, people)
   // When each ticket waiting for retest got there, to tell a manual pass since the fix from an older one.
   const retestIds = tickets.filter((t) => t.state === 'ready_for_retest').map((t) => t.id)
   const { data: readyEvents } = retestIds.length
@@ -153,6 +170,7 @@ export default async function SprintPage({
       <SprintBoard
         sprintName={sprint.name}
         endsOn={sprint.ends_on}
+        sprintAsks={sprintAsks}
         mode={fixMode ? 'fix' : testMode ? 'test' : 'cases'}
         emptyAreas={emptyAreaIds.map((a) => ({ id: a, label: areaName.get(a) ?? '' }))}
         role={me.role}

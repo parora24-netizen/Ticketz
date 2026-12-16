@@ -37,8 +37,12 @@ function workingDaysLeft(today: string, endsOn: string): number {
   return n
 }
 
-export function ClosureSummary({ sprintName, cards, today, endsOn, onPerson, onHigh, onClose, closing }: {
+export type SprintAsk = { key: string; title: string; state: 'open' | 'answered'; holder: string | null }
+
+export function ClosureSummary({ sprintName, cards, today, endsOn, onPerson, onHigh, onClose, closing, asks: sprintAsks = [] }: {
   sprintName: string
+  /** Asks on the sprint's pages: open ones wait on their owner, answered ones on whoever raised them. */
+  asks?: SprintAsk[]
   cards: ClosureCard[]
   today: string
   endsOn: string
@@ -56,7 +60,16 @@ export function ClosureSummary({ sprintName, cards, today, endsOn, onPerson, onH
   const at = (s: string) => open.filter((c) => c.stage === s)
   const closable = open.filter((c) => c.closable)
   const high = open.filter((c) => c.priority === 'Critical' || c.priority === 'High')
-  const asks = [...open.flatMap((c) => c.waiting).reduce((m, a) => m.set(a.owner ?? '', [...new Set([...(m.get(a.owner ?? '') ?? []), a.key])]), new Map<string, string[]>())]
+  // Asks grouped by who holds them: the owner to answer an open one, whoever raised it to close an answered one.
+  const byHolder = (state: SprintAsk['state']) => [...sprintAsks.filter((a) => a.state === state)
+    .reduce((m, a) => m.set(a.holder ?? '', [...(m.get(a.holder ?? '') ?? []), a]), new Map<string, SprintAsk[]>())].sort((a, b) => b[1].length - a[1].length)
+  const askChips = (groups: [string, SprintAsk[]][], none: string) => groups.map(([who, list]) => (
+    <details key={who} className="text-[11.5px]">
+      <summary className={`chip cursor-pointer px-2 ${who ? '' : 'border-[var(--crit-line)] bg-[var(--crit-soft)] font-semibold text-[var(--crit)]'}`}>{who || none} · {list.length}</summary>
+      <span className="mt-1 flex max-w-[640px] flex-wrap gap-x-2">{list.map((a) => <a key={a.key} href={`/asks/${a.key}`} title={a.title} className="text-[var(--accent)] hover:underline">{a.key}</a>)}</span>
+    </details>
+  ))
+  const openAsks = byHolder('open'), answeredAsks = byHolder('answered')
   const waitingCount = open.filter((c) => c.waiting.length).length
 
   const chips = (people: Person[], noneLabel: string) => people.map((p) => (
@@ -70,9 +83,8 @@ export function ClosureSummary({ sprintName, cards, today, endsOn, onPerson, onH
     { label: 'Being fixed', n: at('fix').length, what: 'Developer marks it ready for retest with the build', body: chips(byPerson(at('fix')), 'No owner') },
     { label: 'Blocked', n: at('blocked').length, what: 'Clear what blocks it', body: chips(byPerson(at('blocked')), 'No owner') },
     { label: 'Waiting for retest', n: at('retest').length, what: 'Tester passes it (closes) or fails it (reopens)', body: chips(byPerson(at('retest')), 'No tester') },
-    { label: 'Waiting on an ask', n: waitingCount, what: 'Someone answers, then the case can be tested', body: asks.map(([who, keys]) => (
-      <span key={who} className="text-[11.5px]">{who || 'Nobody yet'}: {keys.map((k, i) => <span key={k}>{i > 0 && ', '}<a href={`/asks/${k}`} className="text-[var(--accent)] hover:underline">{k}</a></span>)}</span>
-    )) },
+    { label: 'Asks to answer', n: openAsks.reduce((n, [, l]) => n + l.length, 0), what: `Their owner answers on the ask's page${waitingCount ? `; ${waitingCount} open ticket${waitingCount === 1 ? ' waits' : 's wait'} on one` : ''}`, body: askChips(openAsks, 'No owner') },
+    { label: 'Asks answered, to close', n: answeredAsks.reduce((n, [, l]) => n + l.length, 0), what: 'Whoever raised each one checks the answer and closes it, or sends it back', body: askChips(answeredAsks, 'Raiser unknown') },
   ].filter((r) => r.n > 0)
 
   return (

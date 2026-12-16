@@ -72,9 +72,11 @@ function ownerOf(c: SprintCard, stage: Col): { id: string | null; name: string |
  * pass, raise the failure, mark a fix ready, close on retest); click a card to work on it in place.
  * Filter by person to run the standup from here: ‹ › walks the team.
  */
-export function SprintBoard({ cards, role, meId, people, sprints, active, areas = [], standup = [], today, sprintId, mode = 'cases', emptyAreas = [], sprintName = '', endsOn }: {
+export function SprintBoard({ cards, role, meId, people, sprints, active, areas = [], standup = [], today, sprintId, mode = 'cases', emptyAreas = [], sprintName = '', endsOn, sprintAsks = [] }: {
   cards: SprintCard[]
   sprintName?: string
+  /** Open and answered asks on the sprint's pages, for what is left to close it. */
+  sprintAsks?: { key: string; title: string; state: 'open' | 'answered'; holder: string | null }[]
   /** The sprint's last day, for what is left to close it. */
   endsOn?: string
   /** 'test' for a test sprint (No cases … Failed); 'fix' for a fix sprint (Not started, In progress, Retest, Done). */
@@ -419,7 +421,7 @@ export function SprintBoard({ cards, role, meId, people, sprints, active, areas 
       {(cards.length > 0 || emptyAreas.length > 0) && <>
 
       {mode === 'fix' && endsOn && turn === null && (
-        <ClosureSummary sprintName={sprintName} today={today} endsOn={endsOn} closing={closing}
+        <ClosureSummary sprintName={sprintName} today={today} endsOn={endsOn} closing={closing} asks={sprintAsks}
           onClose={passing.length && cards.filter(closable).length === passing.length ? () => void closePassing() : undefined}
           onPerson={(id) => { setOwner(id ?? '__none'); setOnlyHigh(false); setArea(''); setQ('') }}
           onHigh={() => { setOnlyHigh(true); setOwner(''); setArea('') }}

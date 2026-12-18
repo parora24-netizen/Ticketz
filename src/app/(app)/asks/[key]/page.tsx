@@ -61,7 +61,7 @@ export default async function AskPage({ params, searchParams }: { params: Promis
                   <h3 className="label">Answered · {shown.outcome}{a.resolved_by ? ` by ${a.resolved_by}` : ''}{a.resolved_at ? `, ${when(a.resolved_at)}` : ''}</h3>
                   {a.duplicate_of && <p className="mt-1">Covered by <Link href={`/asks/${a.duplicate_of}`} className="mono text-[var(--accent)] hover:underline">{a.duplicate_of}</Link></p>}
                   {a.store && <p className="mt-1">Stored in <span className="mono">{a.store}</span></p>}
-                  {a.answer && !(a.closed_note && a.outcome === 'passed') && <p className="mt-1 whitespace-pre-wrap">{a.answer}</p>}
+                  {a.answer && !(a.closed_note && (a.outcome as string) === 'passed') && <p className="mt-1 whitespace-pre-wrap">{a.answer}</p>}
                   <p className="mt-2 text-[12px] text-[var(--muted)]">
                     {a.state === 'closed'
                       ? `${a.closed_note ? a.closed_note.replace(/\.$/, '') : `Closed${a.closed_by ? ` by ${a.closed_by}` : ''}`}${a.closed_at ? ` (${when(a.closed_at)})` : ''}.`

@@ -18,7 +18,7 @@ export type AskRow = {
   id: string; key: string; kind: AskKind; title: string; detail: string | null; need_key: string | null; store: string | null
   options: string[] | null; owner_id: string | null; due_on: string | null; state: AskState; answer: string | null; outcome: Outcome | null
   ticket_id: string | null; created_by: string | null; created_via: string | null; resolved_by: string | null; resolved_at: string | null; created_at: string; updated_at: string
-  suite_need?: string | null; handed_from_id?: string | null; duplicate_of?: string | null; closed_at?: string | null; closed_by?: string | null
+  suite_need?: string | null; handed_from_id?: string | null; duplicate_of?: string | null; closed_at?: string | null; closed_by?: string | null; closed_note?: string | null
 }
 
 /** An active person by name (exact first, else the one name containing it). */
@@ -274,8 +274,8 @@ export async function askJson(db: Db, rows: AskRow[]) {
     key: r.key, kind: r.kind, title: r.title, zone: askZone(zones.get(r.id), r.title),
     sprint: [...(askSprints.get(r.id) ?? new Map<string, string>())].sort((a, b) => a[1].localeCompare(b[1])).map(([n]) => n).join(', ') || null, detail: r.detail, need_key: r.need_key, store: r.store, options: r.options,
     owner: r.owner_id ? name.get(r.owner_id) ?? null : null, due_on: r.due_on, state: r.state, status: askStatus(r.kind, r.state, r.outcome, r.suite_need),
-    answer: r.answer, outcome: r.outcome, outcome_label: r.state === 'open' ? null : OUTCOME_LABEL[r.outcome ?? 'replied'] ?? null,
-    closed_by: r.closed_by ? name.get(r.closed_by) ?? null : null, closed_at: r.closed_at ?? null,
+    answer: r.answer, outcome: r.outcome, outcome_label: r.state === 'open' ? null : OUTCOME_LABEL[(r.outcome ?? 'replied') as keyof typeof OUTCOME_LABEL] ?? null,
+    closed_by: r.closed_by ? name.get(r.closed_by) ?? null : null, closed_at: r.closed_at ?? null, closed_note: r.closed_note ?? null,
     suite_need: r.state === 'open' ? r.suite_need ?? null : null, handed_from: r.handed_from_id ? name.get(r.handed_from_id) ?? null : null,
     duplicate_of: r.duplicate_of ? dupKey.get(r.duplicate_of) ?? null : null, ticket: r.ticket_id ? key.get(r.ticket_id) ?? null : null,
     cases: (cases.get(r.id) ?? []).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), cases_waiting: r.state === 'open' ? cases.get(r.id)?.length ?? 0 : 0,

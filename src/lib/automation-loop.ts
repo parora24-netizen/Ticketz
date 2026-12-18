@@ -15,9 +15,10 @@ export const STATE_LABEL: Record<AskState, string> = { open: 'Open', answered: '
 /** How the owner answered an ask, whatever its kind. */
 export const OUTCOMES = ['edited', 'deferred', 'retired', 'manual', 'access', 'replied', 'duplicate'] as const
 export type Outcome = (typeof OUTCOMES)[number]
-export const OUTCOME_LABEL: Record<Outcome, string> = {
+/** "passed" is set only by Launchpad, when an ask closes by itself because its cases passed; no one answers with it. */
+export const OUTCOME_LABEL: Record<Outcome | 'passed', string> = {
   edited: 'Cases edited', deferred: 'Cases deferred', retired: 'Cases retired', manual: 'Manual only',
-  access: 'Access given', replied: 'Replied', duplicate: 'Duplicate',
+  access: 'Access given', replied: 'Replied', duplicate: 'Duplicate', passed: 'Tests passed',
 }
 /** Words the API took before, and the outcome each became. */
 const LEGACY_OUTCOME: Record<string, Outcome> = { retire: 'manual', rewrite: 'edited', restore: 'replied', other: 'replied', answered: 'replied' }

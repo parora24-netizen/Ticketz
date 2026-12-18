@@ -64,7 +64,7 @@ export default async function AskPage({ params, searchParams }: { params: Promis
                   {a.answer && <p className="mt-1 whitespace-pre-wrap">{a.answer}</p>}
                   <p className="mt-2 text-[12px] text-[var(--muted)]">
                     {a.state === 'closed'
-                      ? `Closed${a.closed_by ? ` by ${a.closed_by}` : ''}${a.closed_at ? `, ${when(a.closed_at)}` : ''}.`
+                      ? `${a.closed_note ? a.closed_note.replace(/\.$/, '') : `Closed${a.closed_by ? ` by ${a.closed_by}` : ''}`}${a.closed_at ? ` (${when(a.closed_at)})` : ''}.`
                       : `Waiting for ${a.created_by === me.name ? 'you' : a.created_by ?? 'whoever raised it'} to check it: close it, or send it back to ${a.owner ?? 'its owner'} saying why.`}
                   </p>
                   {(a.created_by === me.name || me.role === 'lead') && <AskVerdict askKey={a.key} state={a.state as 'answered' | 'closed'} owner={a.owner} />}

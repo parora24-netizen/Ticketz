@@ -114,7 +114,7 @@ async function digestAsks(personId: string, since: string): Promise<DigestAsks> 
     open: mine.length, since,
     fresh: mine.filter((a) => a.created_at > since),
     overdue: mine.filter((a) => a.due_on && a.due_on < today).sort((x, y) => (x.due_on ?? '').localeCompare(y.due_on ?? '')),
-    toClose: (closed ?? []).map((a) => ({ key: a.key as string, title: a.title as string, outcome: OUTCOME_LABEL[(a.outcome ?? 'replied') as Outcome], fresh: (a.resolved_at as string) > since })),
+    toClose: (closed ?? []).map((a) => ({ key: a.key as string, title: a.title as string, outcome: OUTCOME_LABEL[(a.outcome ?? 'replied') as keyof typeof OUTCOME_LABEL], fresh: (a.resolved_at as string) > since })),
   }
 }
 

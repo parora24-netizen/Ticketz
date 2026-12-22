@@ -1,6 +1,7 @@
 import Link from '@/components/link'
 import { Tabs, openSprintTabs } from '@/components/tabs'
 import { PageHeader } from '@/components/ui'
+import { loadAreaResults } from '@/lib/area-results'
 import { getMe } from '@/lib/auth'
 import { fetchAll, isEarlierSprint, loadAreas, loadPeople, loadSprintAreas, loadSprints, timeAgo } from '@/lib/data'
 import { createClient } from '@/lib/supabase/server'
@@ -20,10 +21,10 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
   const me = await getMe()
   const db = await createClient()
   type LightTicket = { area_id: string | null; zone: string | null; page: string | null; state: string; current_sprint_id: string | null }
-  const [areas, people, sprints, sprintAreas, { data: noteRows }, { data: results }, tickets] = await Promise.all([
+  const [areas, people, sprints, sprintAreas, { data: noteRows }, results, tickets] = await Promise.all([
     loadAreas(), loadPeople(), loadSprints(), loadSprintAreas(),
     db.from('quality_notes').select('zone, area_id, working, gaps, updated_by, updated_at'),
-    db.rpc('area_results'),
+    loadAreaResults(db),
     fetchAll<LightTicket>((from, to) => db.from('ticket_list').select('area_id, zone, page, state, current_sprint_id').is('roadmap_task_id', null).order('id').range(from, to)),
   ])
   const name = new Map(people.map((p) => [p.id, p.name]))
@@ -43,16 +44,18 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
   const zones = [...new Set(shown.map((a) => a.zone))]
 
   // Per page: each case's latest result that is not a skip (a skip means not tested this time, so it
-  // never hides an earlier pass or failure), and tickets still open or waiting for retest.
-  type Result = { area_id: string; passed: number; failed: number; not_run: number }
-  const resultOf = new Map(((results ?? []) as Result[]).map((x) => [x.area_id, x]))
+  // never hides an earlier pass or failure), and tickets still open, waiting for retest or deferred.
+  // Deferred cases are left out of Passing altogether.
+  const resultOf = new Map(results.map((x) => [x.area_id, x]))
   const openBy = new Map<string, number>()
   const retestBy = new Map<string, number>()
+  const deferredBy = new Map<string, number>()
   for (const t of tickets) {
     const id = t.area_id ?? live.find((a) => a.zone === t.zone && a.page === t.page)?.id
     if (!id) continue
     if (OPEN.includes(t.state)) openBy.set(id, (openBy.get(id) ?? 0) + 1)
     if (t.state === 'ready_for_retest') retestBy.set(id, (retestBy.get(id) ?? 0) + 1)
+    if (t.state === 'deferred') deferredBy.set(id, (deferredBy.get(id) ?? 0) + 1)
   }
 
   const written = (n?: Note) => !!(n && (n.working || n.gaps))
@@ -121,8 +124,9 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
                     <tr className="border-b border-[var(--line-soft)] text-left text-[11px] text-[var(--muted)]">
                       <th className="w-[15%] px-4 py-1.5 font-medium">Page</th>
                       <th className="w-[62px] px-2 py-1.5 font-medium">Owner</th>
-                      <th className="w-[82px] px-2 py-1.5 text-right font-medium" title="Cases whose latest real result (not a skip) is a pass. Bar: green passed, red failed, grey not run yet. Hover a row for the counts.">Passing</th>
+                      <th className="w-[82px] px-2 py-1.5 text-right font-medium" title="Cases whose latest real result (not a skip) is a pass. Bar: green passed, red failed, grey not run yet. Deferred cases are not counted. Hover a row for the counts.">Passing</th>
                       <th className="w-[58px] px-2 py-1.5 text-right font-medium" title="Open tickets / waiting for retest">Open / retest</th>
+                      <th className="w-[66px] px-2 py-1.5 text-right font-medium" title="Deferred tickets. Their cases are not counted in Passing unless they pass.">Deferred</th>
                       <th className="px-2 py-1.5 font-medium text-[#15803d]">Working well</th>
                       <th className="px-2 py-1.5 font-medium text-[#b91c1c]">Gaps</th>
                       <th className="w-[84px] px-3 py-1.5 font-medium">Updated</th>
@@ -136,6 +140,7 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
                       const pct = res && total ? Math.round((res.passed / total) * 100) : null
                       const open = openBy.get(a.id) ?? 0
                       const retest = retestBy.get(a.id) ?? 0
+                      const deferred = deferredBy.get(a.id) ?? 0
                       return (
                         <tr key={a.id} className={`border-b border-[var(--line-soft)] align-top last:border-0 ${a.owner_id === me.id && !written(n) ? 'bg-[#fffbeb]' : ''}`}>
                           <td className="px-4 py-1.5 font-medium">
@@ -144,7 +149,7 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
                           <td className="px-2 py-1.5 text-[var(--ink-2)]">{a.owner_id ? name.get(a.owner_id) : <span className="text-[var(--faint)]">—</span>}</td>
                           <td className="px-2 py-1.5 text-right tabular-nums">
                             {pct === null ? <span className="text-[var(--faint)]">—</span> : (
-                              <span className="inline-flex items-center gap-1.5" title={`${res!.passed} passed · ${res!.failed} failed · ${res!.not_run} not run yet, of ${total} cases`}>
+                              <span className="inline-flex items-center gap-1.5" title={`${res!.passed} passed · ${res!.failed} failed · ${res!.not_run} not run yet, of ${total} cases${res!.deferred ? ` · ${res!.deferred} deferred, not counted` : ''}`}>
                                 <span className="flex h-1.5 w-7 overflow-hidden rounded-full bg-[var(--line-soft)]">
                                   <span style={{ width: `${(res!.passed / total) * 100}%`, background: '#16a34a' }} />
                                   <span style={{ width: `${(res!.failed / total) * 100}%`, background: '#dc2626' }} />
@@ -158,6 +163,7 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
                             <span className="text-[var(--faint)]"> / </span>
                             <span className={retest ? 'text-[#0d9488]' : 'text-[var(--faint)]'}>{retest}</span>
                           </td>
+                          <td className={`px-2 py-1.5 text-right tabular-nums ${deferred ? 'text-[var(--ink-2)]' : 'text-[var(--faint)]'}`}>{deferred}</td>
                           <td className="px-1 py-0.5"><NoteCell zone={zone} areaId={a.id} field="working" value={n?.working ?? null} placeholder="What works well…" /></td>
                           <td className="px-1 py-0.5"><NoteCell zone={zone} areaId={a.id} field="gaps" value={n?.gaps ?? null} placeholder="Gaps still…" /></td>
                           <td className="px-3 py-1.5 text-[11px] text-[var(--muted)]">{n && written(n) ? <>{timeAgo(n.updated_at)}{n.updated_by ? <><br />{name.get(n.updated_by)}</> : null}</> : <span className="text-[var(--faint)]">Not yet</span>}</td>

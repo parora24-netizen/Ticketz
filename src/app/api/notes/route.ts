@@ -1,3 +1,4 @@
+import { loadAreaResults, type AreaResult } from '@/lib/area-results'
 import { NextResponse, type NextRequest } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
@@ -15,7 +16,6 @@ import { audit, isDryRun } from '@/lib/automation-server'
 
 type Area = { id: string; zone: string; page: string; owner_id: string | null }
 type Note = { zone: string; area_id: string | null; working: string | null; gaps: string | null; updated_by: string | null; updated_at: string }
-type Result = { area_id: string; passed: number; failed: number; not_run: number }
 
 async function context(db: Caller['db']) {
   const [{ data: areas }, { data: notes }, { data: people }] = await Promise.all([
@@ -33,8 +33,8 @@ export async function GET(request: NextRequest) {
   if (caller instanceof NextResponse) return caller
   const q = request.nextUrl.searchParams
   const { areas, notes, name } = await context(caller.db)
-  const { data: results } = await caller.db.rpc('area_results')
-  const resultOf = new Map(((results ?? []) as Result[]).map((r) => [r.area_id, r]))
+  const results = await loadAreaResults(caller.db)
+  const resultOf = new Map(results.map((r) => [r.area_id, r]))
   const noteFor = (zone: string, areaId: string | null) => notes.find((n) => n.zone === zone && n.area_id === areaId)
   const show = (n?: Note) => ({
     working: n?.working ?? null, gaps: n?.gaps ?? null,
@@ -44,12 +44,12 @@ export async function GET(request: NextRequest) {
   let rows = [
     ...zones.map((zone) => {
       const owners = [...new Set(areas.filter((a) => a.zone === zone && a.owner_id).map((a) => name.get(a.owner_id!)))].filter(Boolean)
-      return { zone, page: null as string | null, owner: owners.join(', ') || null, ...show(noteFor(zone, null)), cases: null as null | Omit<Result, 'area_id'> }
+      return { zone, page: null as string | null, owner: owners.join(', ') || null, ...show(noteFor(zone, null)), cases: null as null | Omit<AreaResult, 'area_id'> }
     }),
     ...areas.map((a) => {
       const r = resultOf.get(a.id)
       return { zone: a.zone, page: a.page as string | null, owner: a.owner_id ? name.get(a.owner_id) ?? null : null, ...show(noteFor(a.zone, a.id)),
-        cases: r ? { passed: r.passed, failed: r.failed, not_run: r.not_run } : { passed: 0, failed: 0, not_run: 0 } }
+        cases: r ? { passed: r.passed, failed: r.failed, not_run: r.not_run, deferred: r.deferred } : { passed: 0, failed: 0, not_run: 0, deferred: 0 } }
     }),
   ]
   if (q.get('zone')) rows = rows.filter((r) => same(r.zone, q.get('zone')!))

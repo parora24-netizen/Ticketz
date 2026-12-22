@@ -112,11 +112,11 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
               <div className="grid grid-cols-1 gap-2 border-b border-[var(--line-soft)] px-4 pb-3 md:grid-cols-2">
                 <div className="rounded-[3px] border-l-4 border-[#16a34a] bg-[#16a34a0d] py-1 pl-2">
                   <div className="text-[10.5px] font-semibold uppercase tracking-wide text-[#15803d]">Zone · working well</div>
-                  <NoteCell zone={zone} areaId={null} field="working" value={zn?.working ?? null} placeholder={`What works well across ${zone}…`} />
+                  <NoteCell zone={zone} areaId={null} field="working" value={zn?.working ?? null} placeholder="What works well across the zone…" />
                 </div>
                 <div className="rounded-[3px] border-l-4 border-[#dc2626] bg-[#dc26260d] py-1 pl-2">
                   <div className="text-[10.5px] font-semibold uppercase tracking-wide text-[#b91c1c]">Zone · gaps</div>
-                  <NoteCell zone={zone} areaId={null} field="gaps" value={zn?.gaps ?? null} placeholder={`What is still missing or shaky in ${zone}…`} />
+                  <NoteCell zone={zone} areaId={null} field="gaps" value={zn?.gaps ?? null} placeholder="What is missing or shaky…" />
                 </div>
               </div>
               <div className="overflow-x-auto">

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 
 const TITLES: [string, string][] = [
   ['/standup', 'Standup'],
+  ['/sprints/notes', 'Where we stand'],
   ['/sprints', 'Sprints'],
   ['/sprint', 'Sprints'],
   ['/tickets/new', 'New ticket'],
@@ -23,7 +24,7 @@ const TITLES: [string, string][] = [
   ['/search', 'Search'],
 ]
 
-const SEGMENT: Record<string, string> = { new: 'New', import: 'Import', plan: 'Edit plan', progress: 'Progress', status: 'Status' }
+const SEGMENT: Record<string, string> = { new: 'New', import: 'Import', plan: 'Edit plan', progress: 'Progress', status: 'Status', notes: 'Where we stand' }
 const isId = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(s)
 
 /** Page name and a clickable trail back up, top left, on every screen. */

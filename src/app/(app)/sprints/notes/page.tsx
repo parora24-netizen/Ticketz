@@ -120,16 +120,16 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
                 </div>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[900px] text-[12.5px]">
+                <table className="w-full min-w-[720px] table-fixed text-[12.5px]">
                   <thead>
                     <tr className="border-b border-[var(--line-soft)] text-left text-[11px] text-[var(--muted)]">
-                      <th className="w-[190px] px-4 py-1.5 font-medium">Page</th>
-                      <th className="w-[80px] px-2 py-1.5 font-medium">Owner</th>
-                      <th className="w-[90px] px-2 py-1.5 text-right font-medium">Passing</th>
-                      <th className="w-[80px] px-2 py-1.5 text-right font-medium">Open / retest</th>
+                      <th className="w-[15%] px-4 py-1.5 font-medium">Page</th>
+                      <th className="w-[62px] px-2 py-1.5 font-medium">Owner</th>
+                      <th className="w-[82px] px-2 py-1.5 text-right font-medium">Passing</th>
+                      <th className="w-[58px] px-2 py-1.5 text-right font-medium" title="Open tickets / waiting for retest">Open / retest</th>
                       <th className="px-2 py-1.5 font-medium text-[#15803d]">Working well</th>
                       <th className="px-2 py-1.5 font-medium text-[#b91c1c]">Gaps</th>
-                      <th className="w-[110px] px-4 py-1.5 font-medium">Updated</th>
+                      <th className="w-[84px] px-3 py-1.5 font-medium">Updated</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -148,7 +148,7 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
                           <td className="px-2 py-1.5 text-right tabular-nums">
                             {pct === null ? <span className="text-[var(--faint)]">—</span> : (
                               <span className="inline-flex items-center gap-1.5">
-                                <span className="h-1.5 w-10 overflow-hidden rounded-full bg-[var(--row)]"><span className="block h-full" style={{ width: `${pct}%`, background: pct >= 80 ? '#16a34a' : pct >= 50 ? '#f59e0b' : '#dc2626' }} /></span>
+                                <span className="h-1.5 w-7 overflow-hidden rounded-full bg-[var(--row)]"><span className="block h-full" style={{ width: `${pct}%`, background: pct >= 80 ? '#16a34a' : pct >= 50 ? '#f59e0b' : '#dc2626' }} /></span>
                                 {pct}%
                               </span>
                             )}
@@ -160,7 +160,7 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
                           </td>
                           <td className="px-1 py-0.5"><NoteCell zone={zone} areaId={a.id} field="working" value={n?.working ?? null} placeholder="What works well…" /></td>
                           <td className="px-1 py-0.5"><NoteCell zone={zone} areaId={a.id} field="gaps" value={n?.gaps ?? null} placeholder="Gaps still…" /></td>
-                          <td className="px-4 py-1.5 text-[11px] text-[var(--muted)]">{n && written(n) ? <>{timeAgo(n.updated_at)}{n.updated_by ? <><br />{name.get(n.updated_by)}</> : null}</> : <span className="text-[var(--faint)]">Not yet</span>}</td>
+                          <td className="px-3 py-1.5 text-[11px] text-[var(--muted)]">{n && written(n) ? <>{timeAgo(n.updated_at)}{n.updated_by ? <><br />{name.get(n.updated_by)}</> : null}</> : <span className="text-[var(--faint)]">Not yet</span>}</td>
                         </tr>
                       )
                     })}

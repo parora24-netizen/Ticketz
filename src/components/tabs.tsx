@@ -60,6 +60,7 @@ export function sprintTabs(now: NowSprint[]) {
 export function openSprintTabs(sprints: { id: string; name: string; status: string; starts_on: string }[]) {
   return [
     { key: 'all', href: '/sprints', label: 'All sprints' },
+    { key: 'notes', href: '/sprints/notes', label: 'Where we stand' },
     ...sprints.filter((s) => s.status !== 'closed').sort((a, b) => a.starts_on.localeCompare(b.starts_on))
       .map((s) => ({ key: s.id, href: sprintHref(s), label: s.name })),
   ]

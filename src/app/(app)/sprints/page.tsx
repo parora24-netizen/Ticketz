@@ -6,6 +6,7 @@ import { Tabs, openSprintTabs } from '@/components/tabs'
 import { PageHeader } from '@/components/ui'
 import { runningSprints, fmtDate, isEarlierSprint, loadAreas, loadPeople, loadSprintAreas, loadSprints, loadHolidays, fetchAll } from '@/lib/data'
 import { createClient } from '@/lib/supabase/server'
+import { TRACK_HUES } from './hues'
 
 
 export default async function SprintsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -14,11 +15,13 @@ export default async function SprintsPage({ searchParams }: { searchParams: Prom
   const db = await createClient()
   type LightCase = { area_id: string; manual_result: string | null; auto_result: string | null }
   type LightTicket = { current_sprint_id: string | null; state: string; zone: string | null; page: string | null; case_id: string | null; blocked_reason: string | null }
-  const [sprints, areas, sprintAreas, cases, tickets, holidays, people, { data: openAsks }] = await Promise.all([loadSprints(), loadAreas(), loadSprintAreas(),
+  const [sprints, areas, sprintAreas, cases, tickets, holidays, people, { data: openAsks }, { data: noteRows }] = await Promise.all([loadSprints(), loadAreas(), loadSprintAreas(),
     fetchAll<LightCase>((from, to) => db.from('case_latest').select('area_id, manual_result, auto_result').order('id').range(from, to)),
     fetchAll<LightTicket>((from, to) => db.from('ticket_list').select('current_sprint_id, state, zone, page, case_id, blocked_reason').order('id').range(from, to)),
     loadHolidays(), loadPeople(),
-    db.from('asks').select('key, ask_cases(test_cases(area_id))').eq('state', 'open')])
+    db.from('asks').select('key, ask_cases(test_cases(area_id))').eq('state', 'open'),
+    db.from('quality_notes').select('area_id, working, gaps').not('area_id', 'is', null)])
+  const notedAreas = new Set((noteRows ?? []).filter((n) => n.working || n.gaps).map((n) => n.area_id as string))
   // T1 and F1 are history: one click away, not in the list.
   const showEarlier = sp.earlier === '1'
   const running = runningSprints(sprints)
@@ -88,6 +91,8 @@ export default async function SprintsPage({ searchParams }: { searchParams: Prom
       open: own.filter((t) => OPEN.includes(t.state) && t.state !== 'in_fix' && !t.blocked_reason).length,
       blocked,
       asks: asksHere,
+      pages: [...areaIds].filter((id) => areaById.get(id)?.in_release !== false).length,
+      noted: [...areaIds].filter((id) => areaById.get(id)?.in_release !== false && notedAreas.has(id)).length,
     }
   })
   const allTotal = tracks.reduce((n, t) => n + t.total, 0)
@@ -115,14 +120,6 @@ export default async function SprintsPage({ searchParams }: { searchParams: Prom
   )
 }
 
-/** One colour per track, in order: S1, S2, S3, S4. */
-const TRACK_HUES = [
-  { main: '#4f46e5', soft: '#eef0ff', deep: '#312e81' },
-  { main: '#db2777', soft: '#fdecf4', deep: '#831843' },
-  { main: '#0891b2', soft: '#e6f6fa', deep: '#164e63' },
-  { main: '#ea580c', soft: '#fff1e8', deep: '#7c2d12' },
-]
-
 const SEGMENTS = [
   { key: 'done', label: 'Done', color: '#16a34a' },
   { key: 'retest', label: 'Retest', color: '#0d9488' },
@@ -134,7 +131,7 @@ const SEGMENTS = [
 type TrackView = {
   s: { id: string; name: string; status: string; goal: string | null; starts_on: string; ends_on: string }
   owner: string | null; days: number; hue: (typeof TRACK_HUES)[number]
-  total: number; done: number; pct: number; retest: number; inFix: number; open: number; blocked: number; asks: number
+  total: number; done: number; pct: number; retest: number; inFix: number; open: number; blocked: number; asks: number; pages: number; noted: number
 }
 
 function TrackTile({ t }: { t: TrackView }) {
@@ -144,7 +141,8 @@ function TrackTile({ t }: { t: TrackView }) {
   const initials = (t.owner ?? '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
   const ring = `conic-gradient(${t.hue.main} ${t.pct * 3.6}deg, ${t.hue.soft} 0deg)`
   return (
-    <Link href={`/sprints/${t.s.id}`} className="group block overflow-hidden rounded-[4px] border border-[var(--line)] bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md" style={{ borderTop: `4px solid ${t.hue.main}` }}>
+    <div className="overflow-hidden rounded-[4px] border border-[var(--line)] bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md" style={{ borderTop: `4px solid ${t.hue.main}` }}>
+    <Link href={`/sprints/${t.s.id}`} className="group block">
       <div className="flex items-start gap-3 px-3.5 pt-3 pb-2.5" style={{ background: `linear-gradient(135deg, ${t.hue.soft}, #ffffff 70%)` }}>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
@@ -190,5 +188,13 @@ function TrackTile({ t }: { t: TrackView }) {
         </dl>
       </div>
     </Link>
+    <Link href={`/sprints/notes?sprint=${t.s.id}`} className="flex items-center justify-between gap-2 border-t border-[var(--line-soft)] px-3.5 py-2 text-[12px] hover:bg-[var(--row)]">
+      <span className="font-semibold" style={{ color: t.hue.deep }}>Where we stand ›</span>
+      <span className="flex items-center gap-1.5 tabular-nums text-[var(--muted)]">
+        <span className="h-1.5 w-12 overflow-hidden rounded-full bg-[var(--row)]"><span className="block h-full" style={{ width: `${t.pages ? (t.noted / t.pages) * 100 : 0}%`, background: t.hue.main }} /></span>
+        {t.noted} of {t.pages} pages written
+      </span>
+    </Link>
+    </div>
   )
 }

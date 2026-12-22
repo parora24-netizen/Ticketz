@@ -142,6 +142,14 @@ export function TicketsApiExample({ appUrl }: { appUrl: string }) {
   -d '{ "kind": "need", "need_key": "server.mssql", "title": "An MSSQL server for the Data Importer cases", "owner": "Parikshit", "due_on": "2026-11-14", "cases": ["TC_71", "TC_72"] }'`,
     },
     {
+      title: 'Where we stand: what works and the gaps',
+      what: 'For each zone and each page in the release, one line on what works well and one on the gaps, as on Sprints › Where we stand. GET /api/notes lists them (filters: zone, page, owner, written=true|false) with each page\'s case results. PATCH /api/notes writes up to 200 at once: leave out page for the zone\'s own line; leave out working or gaps to keep it; an empty string clears it. Lines are credited to the token\'s person.',
+      curl: `curl -X PATCH "${appUrl}/api/notes" \\
+  ${auth} \\
+  -H "Content-Type: application/json" \\
+  -d '{ "notes": [{ "zone": "Data Hub", "working": "Screens, Grid and Tile hold up on the India engine", "gaps": "Actions: variables missing on a new engine" }, { "zone": "Data Hub", "page": "Grid", "working": "Sort, filter and export all pass", "gaps": "Large grids are slow" }] }'`,
+    },
+    {
       title: 'Change feed',
       what: 'For a runner that takes no incoming calls: poll with the cursor from the last call. Events: case.text_changed, case.automation_changed, case.block_changed, case.created, ticket.created, ticket.state_changed, need|question|decision.answered (with its outcome), .closed, .reopened (sent back), .created and .suite_change, pr.opened, pr.merged, pr.closed, screen.hold_changed.',
       curl: `curl "${appUrl}/api/events?since=0&limit=500" \\

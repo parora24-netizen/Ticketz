@@ -19,12 +19,11 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
   const sp = await searchParams
   const me = await getMe()
   const db = await createClient()
-  type LightCase = { area_id: string; auto_result: string | null; auto_at: string | null; manual_result: string | null; manual_at: string | null }
   type LightTicket = { area_id: string | null; zone: string | null; page: string | null; state: string; current_sprint_id: string | null }
-  const [areas, people, sprints, sprintAreas, { data: noteRows }, cases, tickets] = await Promise.all([
+  const [areas, people, sprints, sprintAreas, { data: noteRows }, { data: results }, tickets] = await Promise.all([
     loadAreas(), loadPeople(), loadSprints(), loadSprintAreas(),
     db.from('quality_notes').select('zone, area_id, working, gaps, updated_by, updated_at'),
-    fetchAll<LightCase>((from, to) => db.from('case_latest').select('area_id, auto_result, auto_at, manual_result, manual_at').order('id').range(from, to)),
+    db.rpc('area_results'),
     fetchAll<LightTicket>((from, to) => db.from('ticket_list').select('area_id, zone, page, state, current_sprint_id').is('roadmap_task_id', null).order('id').range(from, to)),
   ])
   const name = new Map(people.map((p) => [p.id, p.name]))
@@ -43,13 +42,10 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
   const shown = live.filter((a) => (!sprint || sprintAreas.some((x) => x.sprint_id === sprint.id && x.area_id === a.id)) && (!who || a.owner_id === who))
   const zones = [...new Set(shown.map((a) => a.zone))]
 
-  // Per page: cases passing (latest result, hand or nightly) and tickets still open or in retest.
-  const pass = new Map<string, [number, number]>()
-  for (const c of cases) {
-    const latest = (c.manual_at ?? '') > (c.auto_at ?? '') ? c.manual_result : c.auto_result ?? c.manual_result
-    const [p, n] = pass.get(c.area_id) ?? [0, 0]
-    pass.set(c.area_id, [p + (latest === 'passed' ? 1 : 0), n + 1])
-  }
+  // Per page: each case's latest result that is not a skip (a skip means not tested this time, so it
+  // never hides an earlier pass or failure), and tickets still open or waiting for retest.
+  type Result = { area_id: string; passed: number; failed: number; not_run: number }
+  const resultOf = new Map(((results ?? []) as Result[]).map((x) => [x.area_id, x]))
   const openBy = new Map<string, number>()
   const retestBy = new Map<string, number>()
   for (const t of tickets) {
@@ -125,7 +121,7 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
                     <tr className="border-b border-[var(--line-soft)] text-left text-[11px] text-[var(--muted)]">
                       <th className="w-[15%] px-4 py-1.5 font-medium">Page</th>
                       <th className="w-[62px] px-2 py-1.5 font-medium">Owner</th>
-                      <th className="w-[82px] px-2 py-1.5 text-right font-medium">Passing</th>
+                      <th className="w-[82px] px-2 py-1.5 text-right font-medium" title="Cases whose latest real result (not a skip) is a pass. Bar: green passed, red failed, grey not run yet. Hover a row for the counts.">Passing</th>
                       <th className="w-[58px] px-2 py-1.5 text-right font-medium" title="Open tickets / waiting for retest">Open / retest</th>
                       <th className="px-2 py-1.5 font-medium text-[#15803d]">Working well</th>
                       <th className="px-2 py-1.5 font-medium text-[#b91c1c]">Gaps</th>
@@ -135,8 +131,9 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
                   <tbody>
                     {pages.map((a) => {
                       const n = noteFor(zone, a.id)
-                      const [p, total] = pass.get(a.id) ?? [0, 0]
-                      const pct = total ? Math.round((p / total) * 100) : null
+                      const res = resultOf.get(a.id)
+                      const total = res ? res.passed + res.failed + res.not_run : 0
+                      const pct = res && total ? Math.round((res.passed / total) * 100) : null
                       const open = openBy.get(a.id) ?? 0
                       const retest = retestBy.get(a.id) ?? 0
                       return (
@@ -147,8 +144,11 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
                           <td className="px-2 py-1.5 text-[var(--ink-2)]">{a.owner_id ? name.get(a.owner_id) : <span className="text-[var(--faint)]">—</span>}</td>
                           <td className="px-2 py-1.5 text-right tabular-nums">
                             {pct === null ? <span className="text-[var(--faint)]">—</span> : (
-                              <span className="inline-flex items-center gap-1.5">
-                                <span className="h-1.5 w-7 overflow-hidden rounded-full bg-[var(--row)]"><span className="block h-full" style={{ width: `${pct}%`, background: pct >= 80 ? '#16a34a' : pct >= 50 ? '#f59e0b' : '#dc2626' }} /></span>
+                              <span className="inline-flex items-center gap-1.5" title={`${res!.passed} passed · ${res!.failed} failed · ${res!.not_run} not run yet, of ${total} cases`}>
+                                <span className="flex h-1.5 w-7 overflow-hidden rounded-full bg-[var(--line-soft)]">
+                                  <span style={{ width: `${(res!.passed / total) * 100}%`, background: '#16a34a' }} />
+                                  <span style={{ width: `${(res!.failed / total) * 100}%`, background: '#dc2626' }} />
+                                </span>
                                 {pct}%
                               </span>
                             )}

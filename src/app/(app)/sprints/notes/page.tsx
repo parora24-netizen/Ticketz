@@ -11,6 +11,13 @@ import { NoteCell } from './note-cell'
 type Note = { zone: string; area_id: string | null; working: string | null; gaps: string | null; updated_by: string | null; updated_at: string }
 const NEUTRAL: Hue = { main: '#64748b', soft: '#f1f5f9', deep: '#1e293b' }
 const OPEN = ['new', 'triaged', 'in_fix', 'reopened']
+const ticketsHref = (areaId: string, state: string) => `/tickets?view=grid&area=${areaId}&state=${state}`
+
+/** A ticket count that opens those tickets; a zero is just a zero. */
+function Count({ n, href, label, className }: { n: number; href: string; label: string; className: string }) {
+  if (!n) return <span className="text-[var(--faint)]">0</span>
+  return <Link href={href} title={`${label}. Click to see them.`} className={`${className} underline decoration-dotted underline-offset-2 hover:decoration-solid`}>{n}</Link>
+}
 
 /**
  * Where we stand: the numbers say how much is tested and fixed; this says how each zone and page
@@ -125,8 +132,8 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
                       <th className="w-[15%] px-4 py-1.5 font-medium">Page</th>
                       <th className="w-[62px] px-2 py-1.5 font-medium">Owner</th>
                       <th className="w-[82px] px-2 py-1.5 text-right font-medium" title="Cases whose latest real result (not a skip) is a pass. Bar: green passed, red failed, grey not run yet. Deferred cases are not counted. Hover a row for the counts.">Passing</th>
-                      <th className="w-[58px] px-2 py-1.5 text-right font-medium" title="Open tickets / waiting for retest">Open / retest</th>
-                      <th className="w-[66px] px-2 py-1.5 text-right font-medium" title="Deferred tickets. Their cases are not counted in Passing unless they pass.">Deferred</th>
+                      <th className="w-[58px] px-2 py-1.5 text-right font-medium" title="Open tickets / waiting for retest. Click a number to see them.">Open / retest</th>
+                      <th className="w-[66px] px-2 py-1.5 text-right font-medium" title="Deferred tickets. Click a number to see them. Their cases are not counted in Passing unless they pass.">Deferred</th>
                       <th className="px-2 py-1.5 font-medium text-[#15803d]">Working well</th>
                       <th className="px-2 py-1.5 font-medium text-[#b91c1c]">Gaps</th>
                       <th className="w-[84px] px-3 py-1.5 font-medium">Updated</th>
@@ -159,11 +166,13 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
                             )}
                           </td>
                           <td className="px-2 py-1.5 text-right tabular-nums">
-                            <span className={open ? 'font-semibold text-[#b45309]' : 'text-[var(--faint)]'}>{open}</span>
+                            <Count n={open} href={ticketsHref(a.id, OPEN.join(','))} label={`${a.page}: ${open} open`} className="font-semibold text-[#b45309]" />
                             <span className="text-[var(--faint)]"> / </span>
-                            <span className={retest ? 'text-[#0d9488]' : 'text-[var(--faint)]'}>{retest}</span>
+                            <Count n={retest} href={ticketsHref(a.id, 'ready_for_retest')} label={`${a.page}: ${retest} waiting for retest`} className="text-[#0d9488]" />
                           </td>
-                          <td className={`px-2 py-1.5 text-right tabular-nums ${deferred ? 'text-[var(--ink-2)]' : 'text-[var(--faint)]'}`}>{deferred}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">
+                            <Count n={deferred} href={ticketsHref(a.id, 'deferred')} label={`${a.page}: ${deferred} deferred`} className="text-[var(--ink-2)]" />
+                          </td>
                           <td className="px-1 py-0.5"><NoteCell zone={zone} areaId={a.id} field="working" value={n?.working ?? null} placeholder="What works well…" /></td>
                           <td className="px-1 py-0.5"><NoteCell zone={zone} areaId={a.id} field="gaps" value={n?.gaps ?? null} placeholder="Gaps still…" /></td>
                           <td className="px-3 py-1.5 text-[11px] text-[var(--muted)]">{n && written(n) ? <>{timeAgo(n.updated_at)}{n.updated_by ? <><br />{name.get(n.updated_by)}</> : null}</> : <span className="text-[var(--faint)]">Not yet</span>}</td>

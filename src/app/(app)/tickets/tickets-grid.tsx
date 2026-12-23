@@ -79,14 +79,14 @@ export function TicketsGrid({ rows, people, sprints = [], canTriage, isLead, sta
   )
 }
 
-/** Filters from a link: state is a state or "open"; severity is one of Critical/High/Medium/Low. */
+/** Filters from a link: state is "open", a state, or several with commas; severity is one of Critical/High/Medium/Low. */
 function linkFilters(state?: string, severity?: string, owner?: string, tester?: string, raisedBy?: string): Record<string, string[]> | undefined {
   const f: Record<string, string[]> = {}
   if (raisedBy) f.raised_by = [raisedBy]
   if (owner) f.owner = [owner]
   if (tester) f.tester = [tester]
-  if (state === 'open') f.state = OPEN_STATES.map((x) => STATE_LABEL[x])
-  else if (state && state in STATE_LABEL) f.state = [STATE_LABEL[state as keyof typeof STATE_LABEL]]
+  const states = state === 'open' ? OPEN_STATES : (state ?? '').split(',').filter((x): x is keyof typeof STATE_LABEL => x in STATE_LABEL)
+  if (states.length) f.state = states.map((x) => STATE_LABEL[x])
   if (severity && SEVERITY.some((x) => x.value === severity)) f.severity = [severity]
   return Object.keys(f).length ? f : undefined
 }

@@ -6,6 +6,7 @@ import { currentSprint, type Sprint } from '@/lib/data'
 import { ResultsPayload, bearer, lastPerCase } from '@/lib/results'
 import { addComment, authenticate, ciActor, raiseTicket, type Caller } from '@/lib/ci-api'
 import { retestPasses } from '@/lib/automation-loop'
+import { closePassedTickets } from '@/lib/close-passed'
 import { ResultsQuery, failureKind, readQuery } from '@/lib/tickets-api'
 import { mismatch, type RunResult } from '@/lib/workflow/case-stage'
 import { RESULT_FIELDS, resultOf } from '@/lib/runs'
@@ -199,13 +200,17 @@ export async function POST(request: NextRequest) {
 
   // A pass on the fixed build (or a later one) closes a ticket that is ready for retest; a later
   // failure reopens it through the raising above.
-  const retests_closed = await closeRetests(supabase, caller, rows.filter((r) => r.result === 'passed').map((r) => r.case_id), build ?? null)
-  await supabase.from('api_log').insert({ token_id: tok.id, method: 'POST', path: '/api/results', summary: `Posted ${rows.length} results${build ? ` on ${build}` : ''}${retests_closed.length ? `; closed ${retests_closed.join(', ')}` : ''}`, details: { run_id, tickets: tickets.length } })
+  const passedIds = rows.filter((r) => r.result === 'passed').map((r) => r.case_id)
+  const retests_closed = await closeRetests(supabase, caller, passedIds, build ?? null)
+  // A pass also closes a ticket not started or in fix, once nothing on it is failing.
+  const passed_closed = await closePassedTickets(supabase, passedIds, caller.actorId)
+  await supabase.from('api_log').insert({ token_id: tok.id, method: 'POST', path: '/api/results', summary: `Posted ${rows.length} results${build ? ` on ${build}` : ''}${retests_closed.length + passed_closed.length ? `; closed ${[...retests_closed, ...passed_closed].join(', ')}` : ''}`, details: { run_id, tickets: tickets.length } })
 
   return NextResponse.json({
     recorded: rows.length,
     ...(ignored.length ? { ignored_fields: ignored, accepted_fields: RESULT_FIELDS } : {}),
     retests_closed,
+    passed_closed,
     ...(asks_linked.length ? { asks_linked } : {}),
     ...(asks_not_open.length ? { asks_not_open, asks_not_open_note: 'These asks are not open (answered, declined or unknown): the cases were not linked.' } : {}),
     sprint: sprint?.name ?? null,

@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { getMe, safeNext } from '@/lib/auth'
 import { RUNNER_EMAIL, SCOPES, scopesOf } from '@/lib/ci-api'
+import { closePassedTickets } from '@/lib/close-passed'
 import { currentTicketKey } from '@/lib/ids'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { currentSprint, loadSprintAreas, loadSprints, trackOf } from '@/lib/data'
@@ -84,6 +85,8 @@ export async function recordManualResult(formData: FormData) {
     recorded_by: me.id,
   })
   if (error) fail(path, error.message)
+  // A pass closes the case's open tickets, once nothing else on them is failing.
+  if (v.result === 'passed') await closePassedTickets(createServiceClient(me.id), [v.case_id], me.id)
 
   if (v.result === 'failed' && v.raise_ticket) {
     const { data: c } = await supabase.from('test_cases').select('tc_id, title, priority, area_id').eq('id', v.case_id).single()
@@ -237,6 +240,7 @@ async function applyMove(me: Awaited<ReturnType<typeof getMe>>, v: MoveInput): P
       sprint_id: await activeSprintId(),
       recorded_by: me.id,
     })
+    if (retest === 'passed') await closePassedTickets(createServiceClient(me.id), [t.case_id], me.id)
   }
   return null
 }
@@ -581,6 +585,7 @@ export async function recordResults(ids: string[], result: 'passed' | 'failed' |
     idList.data.map((case_id) => ({ case_id, kind: 'manual', result, sprint_id: sprintId, recorded_by: me.id })),
   )
   if (error) return { error: error.message }
+  if (result === 'passed') await closePassedTickets(createServiceClient(me.id), idList.data, me.id)
   revalidatePath('/', 'layout')
   return {}
 }
@@ -837,6 +842,7 @@ export async function recordCaseResult(input: {
     sprint_id: sprintId, recorded_by: me.id, attachments: v.data.attachments ?? [],
   })
   if (error) return { error: error.message }
+  if (v.data.result === 'passed') await closePassedTickets(createServiceClient(me.id), [v.data.case_id], me.id)
   let ticketKey: string | undefined
   if (v.data.result === 'failed' && v.data.raise_ticket) {
     const { data: c } = await supabase.from('test_cases').select('tc_id, title, priority, area_id').eq('id', v.data.case_id).single()

@@ -2,8 +2,11 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchAll } from '@/lib/data'
 import { ticketHolds, type HeldCase, type OpenTicket } from '@/lib/ticket-holds'
 
-/** with_ticket: cases that pass but have a ticket not closed yet, plus such tickets with no case on the page. */
-export type AreaResult = { area_id: string; passed: number; failed: number; not_run: number; with_ticket: number; deferred: number }
+/**
+ * with_ticket: cases that pass but have a ticket not closed yet, plus such tickets with no case on the
+ * page (tickets_without_case). failed_with_ticket: how many of the failed cases have one.
+ */
+export type AreaResult = { area_id: string; passed: number; failed: number; not_run: number; with_ticket: number; deferred: number; failed_with_ticket: number; tickets_without_case: number }
 
 const SETTLED = ['closed', 'deferred', 'duplicate']
 
@@ -22,7 +25,7 @@ export async function loadAreaResults(db: SupabaseClient): Promise<AreaResult[]>
   ])
   const failure = error ?? e1 ?? e2
   if (failure) throw new Error(`Could not count results: ${failure.message}`)
-  const results = ((rows ?? []) as Omit<AreaResult, 'with_ticket' | 'deferred'>[]).map((r) => ({ ...r, with_ticket: 0, deferred: 0 }))
+  const results = ((rows ?? []) as Omit<AreaResult, 'with_ticket' | 'deferred' | 'failed_with_ticket' | 'tickets_without_case'>[]).map((r) => ({ ...r, with_ticket: 0, deferred: 0, failed_with_ticket: 0, tickets_without_case: 0 }))
   const byArea = new Map(results.map((r) => [r.area_id, r]))
 
   const cases = new Map([...(own ?? []), ...(linked ?? [])].map((c) => [c.id as string, c.area_id as string]))
@@ -45,9 +48,11 @@ export async function loadAreaResults(db: SupabaseClient): Promise<AreaResult[]>
 
   for (const [areaId, h] of ticketHolds(...openWork)) {
     let row = byArea.get(areaId)
-    if (!row) { row = { area_id: areaId, passed: 0, failed: 0, not_run: 0, with_ticket: 0, deferred: 0 }; byArea.set(areaId, row); results.push(row) }
+    if (!row) { row = { area_id: areaId, passed: 0, failed: 0, not_run: 0, with_ticket: 0, deferred: 0, failed_with_ticket: 0, tickets_without_case: 0 }; byArea.set(areaId, row); results.push(row) }
     row.passed -= h.passing
     row.with_ticket += h.passing + h.loose
+    row.failed_with_ticket = h.failing
+    row.tickets_without_case = h.loose
   }
   return results
 }
@@ -83,7 +88,7 @@ async function loadOpenWork(db: SupabaseClient): Promise<[OpenTicket[], Map<stri
   const looked = new Set(skipped)
   const cases = latest.map((c): [string, HeldCase] => {
     const result = looked.has(c.id) ? real.get(c.id) : (c.auto_at ?? '') > (c.manual_at ?? '') ? c.auto_result : c.manual_result
-    return [c.id, { area_id: c.area_id, passing: result === 'passed' }]
+    return [c.id, { area_id: c.area_id, result: result ? (result === 'passed' ? 'passed' : 'failed') : null }]
   })
   return [tickets, new Map(cases)]
 }

@@ -2,7 +2,7 @@ import Link from '@/components/link'
 import { Tabs, openSprintTabs } from '@/components/tabs'
 import { PageHeader } from '@/components/ui'
 import { loadAreaResults } from '@/lib/area-results'
-import { passingPct } from '@/lib/ticket-holds'
+import { passingBreakdown, passingPct } from '@/lib/ticket-holds'
 import { getMe } from '@/lib/auth'
 import { fetchAll, isEarlierSprint, loadAreas, loadPeople, loadSprintAreas, loadSprints, timeAgo } from '@/lib/data'
 import { createClient } from '@/lib/supabase/server'
@@ -158,7 +158,7 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
                           <td className="px-2 py-1.5 text-[var(--ink-2)]">{a.owner_id ? name.get(a.owner_id) : <span className="text-[var(--faint)]">—</span>}</td>
                           <td className="px-2 py-1.5 text-right tabular-nums">
                             {pct === null ? <span className="text-[var(--faint)]">—</span> : (
-                              <span className="inline-flex items-center gap-1.5" title={`${res!.passed} passing · ${res!.with_ticket} held by an open or retest ticket · ${res!.failed} failed · ${res!.not_run} not run yet, of ${total}${res!.deferred ? ` · ${res!.deferred} deferred, not counted` : ''}`}>
+                              <span className="inline-flex items-center gap-1.5" title={passingBreakdown(res!)}>
                                 <span className="flex h-1.5 w-7 overflow-hidden rounded-full bg-[var(--line-soft)]">
                                   <span style={{ width: `${(res!.passed / total) * 100}%`, background: '#16a34a' }} />
                                   <span style={{ width: `${(res!.with_ticket / total) * 100}%`, background: '#f59e0b' }} />

@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
     ...areas.map((a) => {
       const r = resultOf.get(a.id)
       return { zone: a.zone, page: a.page as string | null, owner: a.owner_id ? name.get(a.owner_id) ?? null : null, ...show(noteFor(a.zone, a.id)),
-        cases: r ? { passed: r.passed, failed: r.failed, not_run: r.not_run, with_ticket: r.with_ticket, deferred: r.deferred } : { passed: 0, failed: 0, not_run: 0, with_ticket: 0, deferred: 0 } }
+        cases: r ? { passed: r.passed, failed: r.failed, not_run: r.not_run, with_ticket: r.with_ticket, deferred: r.deferred, failed_with_ticket: r.failed_with_ticket, tickets_without_case: r.tickets_without_case } : { passed: 0, failed: 0, not_run: 0, with_ticket: 0, deferred: 0, failed_with_ticket: 0, tickets_without_case: 0 } }
     }),
   ]
   if (q.get('zone')) rows = rows.filter((r) => same(r.zone, q.get('zone')!))

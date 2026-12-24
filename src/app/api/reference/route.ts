@@ -39,7 +39,7 @@ export function GET() {
       { route: 'GET|POST /api/runs/{run_id}/phases', scope: 'read|automation' }, { route: 'GET|POST /api/runs/{run_id}/steps', scope: 'read|automation', note: 'waits by site, up to 5,000 per post' },
       { route: 'GET /api/runs/{run_id}/results', scope: 'read', query: ['outcome', 'zone', 'page'] }, { route: 'GET /api/cases/{tc_id}/history', scope: 'read' },
       { route: 'GET|POST /api/asks', scope: 'read|create' }, { route: 'GET|PATCH /api/asks/{key}', scope: 'read|update' },
-      { route: 'GET /api/notes', scope: 'read', query: ['zone', 'page', 'owner', 'written (true|false)'], returns: 'Where we stand: per zone (page null) and per page, working and gaps lines, owner, updated_at/by, and cases {passed, failed, not_run, deferred}; deferred cases are not in the other three' },
+      { route: 'GET /api/notes', scope: 'read', query: ['zone', 'page', 'owner', 'written (true|false)'], returns: 'Where we stand: per zone (page null) and per page, working and gaps lines, owner, updated_at/by, and cases {passed, failed, not_run, with_ticket, deferred}; with_ticket is passing cases with an open or retest ticket plus such tickets with no case on the page (not in passed); deferred cases are not in the others' },
       { route: 'PATCH /api/notes', scope: 'update', body: '{ notes: [{ zone, page?, working?, gaps? }] } up to 200; leave out page for the zone line; leave out a field to keep it, "" clears it; dry_run=true' },
       { route: 'GET /api/events', scope: 'read', query: ['since', 'limit'] },
       { route: 'GET|POST /api/prs', scope: 'read|create' }, { route: 'PATCH /api/prs/{key}', scope: 'update' },

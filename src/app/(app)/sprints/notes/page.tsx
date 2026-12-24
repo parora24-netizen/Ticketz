@@ -2,6 +2,7 @@ import Link from '@/components/link'
 import { Tabs, openSprintTabs } from '@/components/tabs'
 import { PageHeader } from '@/components/ui'
 import { loadAreaResults } from '@/lib/area-results'
+import { passingPct } from '@/lib/ticket-holds'
 import { getMe } from '@/lib/auth'
 import { fetchAll, isEarlierSprint, loadAreas, loadPeople, loadSprintAreas, loadSprints, timeAgo } from '@/lib/data'
 import { createClient } from '@/lib/supabase/server'
@@ -52,7 +53,8 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
 
   // Per page: each case's latest result that is not a skip (a skip means not tested this time, so it
   // never hides an earlier pass or failure), and tickets still open, waiting for retest or deferred.
-  // Deferred cases are left out of Passing altogether.
+  // Deferred cases are left out of Passing altogether. A ticket not closed yet holds its page back: a
+  // passing case with one does not count as passing, and one with no case counts as one more check.
   const resultOf = new Map(results.map((x) => [x.area_id, x]))
   const openBy = new Map<string, number>()
   const retestBy = new Map<string, number>()
@@ -131,7 +133,7 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
                     <tr className="border-b border-[var(--line-soft)] text-left text-[11px] text-[var(--muted)]">
                       <th className="w-[15%] px-4 py-1.5 font-medium">Page</th>
                       <th className="w-[62px] px-2 py-1.5 font-medium">Owner</th>
-                      <th className="w-[82px] px-2 py-1.5 text-right font-medium" title="Cases whose latest real result (not a skip) is a pass. Bar: green passed, red failed, grey not run yet. Deferred cases are not counted. Hover a row for the counts.">Passing</th>
+                      <th className="w-[82px] px-2 py-1.5 text-right font-medium" title="Cases whose latest real result (not a skip) is a pass and that have no open or retest ticket, out of the page's cases plus its open or retest tickets that have no case. Bar: green passing, amber has a ticket, red failed, grey not run yet. Deferred cases are not counted. Hover a row for the counts.">Passing</th>
                       <th className="w-[58px] px-2 py-1.5 text-right font-medium" title="Open tickets / waiting for retest. Click a number to see them.">Open / retest</th>
                       <th className="w-[66px] px-2 py-1.5 text-right font-medium" title="Deferred tickets. Click a number to see them. Their cases are not counted in Passing unless they pass.">Deferred</th>
                       <th className="px-2 py-1.5 font-medium text-[#15803d]">Working well</th>
@@ -143,8 +145,8 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
                     {pages.map((a) => {
                       const n = noteFor(zone, a.id)
                       const res = resultOf.get(a.id)
-                      const total = res ? res.passed + res.failed + res.not_run : 0
-                      const pct = res && total ? Math.round((res.passed / total) * 100) : null
+                      const total = res ? res.passed + res.failed + res.not_run + res.with_ticket : 0
+                      const pct = res ? passingPct(res.passed, total) : null
                       const open = openBy.get(a.id) ?? 0
                       const retest = retestBy.get(a.id) ?? 0
                       const deferred = deferredBy.get(a.id) ?? 0
@@ -156,9 +158,10 @@ export default async function WhereWeStandPage({ searchParams }: { searchParams:
                           <td className="px-2 py-1.5 text-[var(--ink-2)]">{a.owner_id ? name.get(a.owner_id) : <span className="text-[var(--faint)]">—</span>}</td>
                           <td className="px-2 py-1.5 text-right tabular-nums">
                             {pct === null ? <span className="text-[var(--faint)]">—</span> : (
-                              <span className="inline-flex items-center gap-1.5" title={`${res!.passed} passed · ${res!.failed} failed · ${res!.not_run} not run yet, of ${total} cases${res!.deferred ? ` · ${res!.deferred} deferred, not counted` : ''}`}>
+                              <span className="inline-flex items-center gap-1.5" title={`${res!.passed} passing · ${res!.with_ticket} held by an open or retest ticket · ${res!.failed} failed · ${res!.not_run} not run yet, of ${total}${res!.deferred ? ` · ${res!.deferred} deferred, not counted` : ''}`}>
                                 <span className="flex h-1.5 w-7 overflow-hidden rounded-full bg-[var(--line-soft)]">
                                   <span style={{ width: `${(res!.passed / total) * 100}%`, background: '#16a34a' }} />
+                                  <span style={{ width: `${(res!.with_ticket / total) * 100}%`, background: '#f59e0b' }} />
                                   <span style={{ width: `${(res!.failed / total) * 100}%`, background: '#dc2626' }} />
                                 </span>
                                 {pct}%
